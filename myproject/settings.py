@@ -74,6 +74,13 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = 'myproject.urls'
 
+# Increase the maximum number of fields for POST data to accommodate
+# large attendance forms (e.g., Grade 8 with many students has many fields:
+# attendance_{reg_no}, informed_{reg_no}, remarks_{reg_no} per student)
+# Default is 1000, which can be exceeded when backdating attendance for grades
+# with many students. Set to 5000 to handle grades with up to ~1500 form fields.
+DATA_UPLOAD_MAX_NUMBER_FIELDS = 5000
+
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
