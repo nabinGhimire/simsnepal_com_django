@@ -321,15 +321,13 @@ def parent_result(request):
         
         terms_list = []
         for term in terms:
-            # A term is visible to parents only if ALL of:
-            # 1. Term status is published (status_id == 3)
+            # A term is visible to parents if ALL of:
+            # 1. Term status is published (Previous Exam or Current Result Published)
             # 2. LiveResult publishing is enabled for the school
-            # 3. This term matches the LiveResult term (or LiveResult covers all)
-            # 4. Student's grade is in LiveResult.grade_list
+            # 3. Student's grade is in LiveResult.grade_list
             term_published = (
-                term.status_id == 3
+                term.status_id in (2, 3)  # 2=Previous Exam, 3=Current Result Published
                 and live_result_status
-                and (live_result_term is None or int(term.id) == int(live_result_term))
                 and int(ss.grade.id) in live_grade_list
             )
                 
