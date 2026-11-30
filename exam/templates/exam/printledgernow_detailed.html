@@ -165,8 +165,8 @@
               {% for key, value in data.items %}
               <tr style="text-align: center; {% if value.is_failed %} background-color:#fff3f3; {% endif %} ">
                 <td>{{key}}</td>
-                <td>{{ value.roll_no|default:"-" }}</td>
                 <td>{{ value.reg_no|upper }}</td>
+                <td>{{ value.roll_no|default:"-" }}</td>
                 <td class="name-col" style="text-align: left;">
                   {{ value.name|upper }}
                   {% if value.is_failed %}<br><small style="color:#c0392b;font-weight:bold;">⚠ FAILED</small>{% endif %}

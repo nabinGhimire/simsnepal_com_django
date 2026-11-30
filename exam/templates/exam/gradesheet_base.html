@@ -75,7 +75,7 @@
                                 </tr>
                                 <tr>
                                     <td class="nobr">DOB : <span class="muchb">{{ student.student.student.dob|default:"-" }}</span></td>
-                                    <td class="nobr">EMIS : <span class="muchb"></span></td>
+                                    <td class="nobr">EMIS : <span class="muchb">{{ student.student.student.iemis|default:"-" }}</span></td>
                                     <td class="nobr" style="text-align: right;">Contact: <span class="muchb">
                                         {% if student.student.student.mothers_phone %}{{ student.student.student.mothers_phone }}
                                         {% elif student.student.student.fathers_phone %}{{ student.student.student.fathers_phone }}

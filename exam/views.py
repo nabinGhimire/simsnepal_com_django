@@ -1345,6 +1345,7 @@ def marksgradesheet(request):
                 'session_detail': {'roll_no': student_session.roll_no},
                 'student_detail': {
                     'dob': student_obj.dob,
+                    'iemis': student_obj.iemis,
                     'mothers_phone': student_obj.mothers_phone,
                     'fathers_phone': student_obj.fathers_phone,
                     'guardian_phone': student_obj.guardian_phone,
