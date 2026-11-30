@@ -332,8 +332,6 @@ def parent_result(request):
                 and (live_result_term is None or int(term.id) == int(live_result_term))
                 and int(ss.grade.id) in live_grade_list
             )
-            if grade_config and not grade_config.is_published:
-                term_published = False
                 
             terms_list.append({
                 'term': term,
@@ -354,7 +352,7 @@ def parent_result(request):
             'grading_type': grade_config.grading_type if grade_config else 0,
             'ledger_type': grade_config.ledger_type if grade_config else 1,
             'calculation_type': grade_config.calculation_type if grade_config else 'legacy',
-            'is_published': grade_config.is_published if grade_config else False,
+            'is_published': any(t['is_published'] for t in terms_list),
             'terms': terms_list,
         })
         
@@ -686,11 +684,6 @@ def parent_result_detail(request):
             if not subject_failed and (th_fm > 0 or pr_fm > 0):
                 grand_total_mo += total_mo
                 grand_total_fm += total_fm
-                
-            if not subject_failed and (th_fm > 0 or pr_fm > 0):
-                total_gp_points += th_point if th_fm > 0 else 0
-                if th_fm > 0:
-                    subject_count += 1
                     
     # Add serial numbers and group by subject for rowspan display
     subject_groups = {}
