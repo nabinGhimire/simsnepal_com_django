@@ -76,7 +76,7 @@
           <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>
             {{ y }}
           </option>
-          {% endfor />
+          {% endfor %}
         </select>
       </div>
 
@@ -146,7 +146,11 @@
           <th style="width: 55px;" class="bg-primary-lt text-primary;{% if edit_mode %} background:#fff3cd;{% endif %}">% Rate</th>
           <!-- Days 1 to 32 -->
           {% for d in days_range %}
-          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal {{ 'editable' if edit_mode else '' }}">{{ d }}</th>
+          {% if edit_mode %}
+          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal editable">{{ d }}</th>
+          {% else %}
+          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal">{{ d }}</th>
+          {% endif %}
           {% endfor %}
         </tr>
       </thead>
