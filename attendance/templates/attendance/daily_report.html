@@ -86,7 +86,7 @@
 <form method="POST" action="{% url 'attendance:daily_attendance_update' %}" id="dailyAttendanceForm" class="d-none">
   {% csrf_token %}
   <input type="hidden" name="date" value="{{ selected_bs_date_str }}">
-  <input type="hidden" name="grade" value="{{ selected_grade.id if selected_grade else '' }}">
+  <input type="hidden" name="grade" value="{% if selected_grade %}{{ selected_grade.id }}{% else %}{% endif %}">
   <input type="hidden" name="section" value="{{ selected_section.id if selected_section else '' }}">
 </form>
 {% endif %}
