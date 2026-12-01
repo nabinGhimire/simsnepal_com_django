@@ -50,6 +50,47 @@
   </div>
 </div>
 
+<!-- Edit Mode Toggle -->
+<div class="d-flex mb-3 gap-2">
+  {% if not edit_mode %}
+  <form method="GET" action="" class="row g-2 align-items-center">
+    <div class="col-auto">
+      <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+        <i class="ti ti-pencil me-1"></i> Edit Mode
+      </button>
+    </div>
+    <div class="col-auto">
+      <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+        <i class="ti ti-check me-1"></i> View Mode
+      </button>
+    </div>
+  </form>
+  {% else %}
+  <form method="GET" action="" class="row g-2 align-items-center">
+    <div class="col-auto">
+      <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+        <i class="ti ti-check me-1"></i> View Mode
+      </button>
+    </div>
+    <div class="col-auto">
+      <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+        <i class="ti ti-pencil me-1"></i> Edit Mode
+      </button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+
+<!-- Edit Mode Form for Daily Attendance Updates -->
+{% if edit_mode %}
+<form method="POST" action="{% url 'attendance:daily_attendance_update' %}" id="dailyAttendanceForm" class="d-none">
+  {% csrf_token %}
+  <input type="hidden" name="date" value="{{ selected_bs_date_str }}">
+  <input type="hidden" name="grade" value="{{ selected_grade.id if selected_grade else '' }}">
+  <input type="hidden" name="section" value="{{ selected_section.id if selected_section else '' }}">
+</form>
+{% endif %}
+
 <!-- Summary Stats -->
 <div class="att-summary-grid" style="grid-template-columns: repeat(5, 1fr);">
   <!-- Total -->
@@ -125,7 +166,7 @@
         <div class="text-end" style="min-width:80px;">
           <div style="font-size:0.72rem;color:var(--att-text-muted);">B: <strong style="color:var(--att-text-dark);">{{ absent_boys }}</strong> / G: <strong style="color:var(--att-text-dark);">{{ absent_girls }}</strong></div>
           <div style="font-size:0.72rem;color:var(--att-text-muted);">Informed: <strong style="color:#e67700;">{{ total_informed_absent }}</strong></div>
-          <div style="font-size:0.72rem;color:var(--att-text-muted);">Uninformed: <strong style="color:#d63939;">{{ total_uninformed_absent }}</strong></div>
+          <div style="font-size:0.72rem;color:var(--att-text-muted);">{{ total_uninformed_absent }}</strong></div>
         </div>
       </div>
     </div>

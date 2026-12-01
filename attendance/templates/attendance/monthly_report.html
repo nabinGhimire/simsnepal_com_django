@@ -76,7 +76,7 @@
           <option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>
             {{ y }}
           </option>
-          {% endfor %}
+          {% endfor />
         </select>
       </div>
 
@@ -90,6 +90,49 @@
 <!-- Table Card -->
 <div class="card border-0 shadow-sm">
   <div class="table-responsive">
+    <!-- Edit Mode Toggle -->
+    <div class="d-flex mb-3 gap-2">
+      {% if not edit_mode %}
+      <form method="GET" action="" class="row g-2 align-items-center">
+        <div class="col-auto">
+          <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+            <i class="ti ti-pencil me-1"></i> Edit Mode
+          </button>
+        </div>
+        <div class="col-auto">
+          <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+            <i class="ti ti-check me-1"></i> View Mode
+          </button>
+        </div>
+      </form>
+      {% else %}
+      <form method="GET" action="" class="row g-2 align-items-center">
+        <div class="col-auto">
+          <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+            <i class="ti ti-check me-1"></i> View Mode
+          </button>
+        </div>
+        <div class="col-auto">
+          <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+            <i class="ti ti-pencil me-1"></i> Edit Mode
+          </button>
+        </div>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if edit_mode %}
+    <!-- Save Changes Button -->
+    <div class="d-flex justify-content-end mb-3">
+      <form method="POST" action="{% url 'attendance:monthly_attendance_update' %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="att-btn att-btn-primary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
+          <i class="ti ti-save me-1"></i> Save Changes
+        </button>
+      </form>
+    </div>
+    {% endif %}
+
     <table class="table table-vcenter table-bordered table-sm card-table text-center align-middle" style="font-size: 0.8rem;">
       <thead>
         <tr class="bg-light">
@@ -100,10 +143,10 @@
           <th style="width: 55px;" class="bg-success-lt text-success">P</th>
           <th style="width: 55px;" class="bg-danger-lt text-danger">A</th>
           <th style="width: 55px;" class="bg-warning-lt text-warning">L</th>
-          <th style="width: 65px;" class="bg-primary-lt text-primary">% Rate</th>
+          <th style="width: 55px;" class="bg-primary-lt text-primary;{% if edit_mode %} background:#fff3cd;{% endif %}">% Rate</th>
           <!-- Days 1 to 32 -->
           {% for d in days_range %}
-          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal">{{ d }}</th>
+          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal {{ 'editable' if edit_mode else '' }}">{{ d }}</th>
           {% endfor %}
         </tr>
       </thead>
@@ -128,14 +171,34 @@
           <!-- Day-by-Day Matrix (1..32) -->
           {% for day in row.day_matrix %}
           <td class="p-0 text-center {{ day.class }}">
+            {% if edit_mode %}
+            <!-- Editable: show select dropdown for P/A/L/H -->
+            <form method="POST" action="{% url 'attendance:monthly_attendance_update' %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="student_reg_no" value="{{ row.student.reg_no }}">
+              <input type="hidden" name="date" value="{{ selected_bs_date_str|default:'' }}">
+              <input type="hidden" name="month" value="{{ selected_month }}">
+              <input type="hidden" name="year" value="{{ selected_year }}">
+              <input type="hidden" name="student_session_id" value="{{ row.student_session.id }}">
+              <select name="status_{{ row.student.reg_no }}" class="form-select form-select-sm d-inline-block w-auto" style="width:auto;">
+                <option value="P" {% if day.status == 'P' %}selected{% endif %}>Present</option>
+                <option value="A" {% if day.status == 'A' %}selected{% endif %}>Absent</option>
+                <option value="L" {% if day.status == 'L' %}selected{% endif %}>Late</option>
+                <option value="H" {% if day.status == 'H' %}selected{% endif %}>Holiday</option>
+              </select>
+            </form>
+            {% else %}
             {% if day.status == 'P' %}
               <span class="badge bg-success-lt text-success p-1">P</span>
             {% elif day.status == 'A' %}
               <span class="badge bg-danger-lt text-danger p-1">A</span>
             {% elif day.status == 'L' %}
               <span class="badge bg-warning-lt text-warning p-1">L</span>
+            {% elif day.status == 'H' %}
+              <span class="badge bg-secondary text-white p-1">H</span>
             {% else %}
               <span class="text-muted">-</span>
+            {% endif %}
             {% endif %}
           </td>
           {% endfor %}

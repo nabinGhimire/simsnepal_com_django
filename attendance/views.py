@@ -1822,3 +1822,257 @@ def attendance_settings(request):
         'is_settings': True,
     }
     return render(request, 'attendance/settings.html', context)
+
+
+@login_required
+def daily_attendance_update(request):
+    """Admin endpoint to update daily attendance status for specific students."""
+    school = get_current_school(request)
+    current_session = get_current_session(request)
+
+    if not school:
+        messages.error(request, 'No school found for your account.')
+        return redirect('attendance:dashboard')
+
+    if request.method == 'POST':
+        student_reg_no = request.POST.get('student_reg_no')
+        status = request.POST.get('status')  # P, A, L, or H
+        date_str = request.POST.get('date')
+        grade_id = request.POST.get('grade')
+        section_id = request.POST.get('section')
+
+        if not all([student_reg_no, status, date_str]):
+            messages.error(request, 'Missing required fields.')
+            return redirect('attendance:daily_report')
+
+        student = Student.objects.filter(reg_no=student_reg_no).first()
+        if not student:
+            messages.error(request, f'Student not found: {student_reg_no}')
+            return redirect('attendance:daily_report')
+
+        grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else SchoolGrade.objects.filter(school=school).first()
+        section = Section.objects.filter(id=section_id).first() if section_id else None
+
+        date_obj = nepali_datetime.date.from_datetime_string(date_str) if date_str else None
+        if not date_obj:
+            messages.error(request, f'Invalid date: {date_str}')
+            return redirect('attendance:daily_report')
+
+        # Find or create the attendance record for this student/date/subject
+        rec, created = DailyAttendance.objects.update_or_create(
+            reg_no=student,
+            date=date_obj,
+            subject=None,  # No specific subject for daily attendance
+            defaults={
+                'school': school or student.school,
+                'session': current_session,
+                'grade': grade,
+                'section': section,
+                'is_present': (status == 'P'),
+                'absent_informed': (status == 'A' and request.POST.get('informed') == 'yes'),
+                'remarks': f'Admin corrected: {status}' if status == 'H' else '',
+            }
+        )
+
+        # Log the change for audit trail
+        if not created:
+            # Log the status change
+            from .models import AttendanceAuditLog
+            AttendanceAuditLog.objects.create(
+                attendance=rec,
+                updated_by=request.user,
+                previous_status=rec.is_present,
+                new_status=(status == 'P'),
+                previous_remarks=rec.remarks,
+                new_remarks=f'Admin corrected: {status}'
+            )
+
+        messages.success(request, f"Attendance for {student.name} updated to {status} successfully.")
+        return redirect(f"{request.path}?grade={grade_id or ''}&section={section_id or ''}&date={date_str}")
+
+    # GET request - show the daily report with edit mode
+    from django.shortcuts import render
+    grade_id = request.GET.get('grade')
+    section_id = request.GET.get('section')
+    date_str = request.GET.get('date')
+
+    grades = SchoolGrade.objects.filter(school=school, active=True).select_related('level').order_by('level__id', 'grade_weight', 'grade_name')
+    selected_grade = grades.filter(id=grade_id).first() if grade_id else grades.first()
+    selected_section = Section.objects.filter(id=section_id).first() if section_id else None
+
+    # Get attendance records for the selected date
+    date_obj = nepali_datetime.date.from_datetime_string(date_str) if date_str else None
+    if date_obj:
+        att_records = DailyAttendance.objects.filter(
+            date=date_obj,
+            grade=selected_grade,
+            session=current_session
+        ).select_related('reg_no')
+    else:
+        att_records = DailyAttendance.objects.none()
+
+    context = {
+        'school': school,
+        'current_session': current_session,
+        'grades': grades,
+        'selected_grade': selected_grade,
+        'selected_section': selected_section,
+        'attendance_records': att_records,
+        'edit_mode': True,
+        'nav_grades': grades,
+        'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
+    }
+    return render(request, 'attendance/daily_report.html', context)
+
+
+@login_required
+def monthly_attendance_update(request):
+    """Admin endpoint to update monthly attendance status for specific students."""
+    school = get_current_school(request)
+    current_session = get_current_session(request)
+
+    if not school:
+        messages.error(request, 'No school found for your account.')
+        return redirect('attendance:dashboard')
+
+    if request.method == 'POST':
+        student_reg_no = request.POST.get('student_reg_no')
+        status = request.POST.get('status')  # P, A, L, or H
+        month = request.POST.get('month')
+        year = request.POST.get('year')
+        grade_id = request.POST.get('grade')
+
+        if not all([student_reg_no, status, month, year]):
+            messages.error(request, 'Missing required fields.')
+            return redirect('attendance:monthly_report')
+
+        student = Student.objects.filter(reg_no=student_reg_no).first()
+        if not student:
+            messages.error(request, f'Student not found: {student_reg_no}')
+            return redirect('attendance:monthly_report')
+
+        grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else SchoolGrade.objects.filter(school=school).first()
+
+        # Get all days in the selected month
+        try:
+            month_int = int(month)
+            year_int = int(year)
+        except (ValueError, TypeError):
+            messages.error(request, 'Invalid month or year.')
+            return redirect('attendance:monthly_report')
+
+        start_ad, end_ad = get_nepali_month_ad_range(year_int, month_int)
+        if not start_ad or not end_ad:
+            messages.error(request, 'Invalid date range for the selected month.')
+            return redirect('attendance:monthly_report')
+
+        # Find or create attendance records for each day in the month
+        from attendance.models import AttendanceAuditLog
+
+        # Get existing records for this grade/month
+        existing_recs = DailyAttendance.objects.filter(
+            grade=grade,
+            session=current_session,
+            date__range=(start_ad, end_ad)
+        )
+
+        # Process each student session
+        from sms.models import StudentSession, Section
+
+        ss_query = StudentSession.objects.filter(
+            grade=grade,
+            session=current_session,
+            status=True
+        ).select_related('student', 'section')
+
+        if request.POST.get('section'):
+            ss_query = ss_query.filter(id=request.POST.get('section'))
+
+        student_sessions = list(ss_query.order_by('section__section', 'roll_no', 'student__name'))
+
+        saved_count = 0
+        for ss in student_sessions:
+            student = ss.student
+            # Check if there's an existing record for this student in this month
+            existing = existing_recs.filter(reg_no=student).first()
+
+            # Determine the status for this student
+            is_present = (status == 'P')
+            is_informed = (status == 'A' and request.POST.get('informed') == 'yes')
+
+            rec, created = DailyAttendance.objects.update_or_create(
+                reg_no=student,
+                date=existing.date if existing else start_ad,  # Use existing date or start of month
+                defaults={
+                    'school': school or student.school,
+                    'session': current_session,
+                    'grade': grade,
+                    'section': ss.section,
+                    'is_present': is_present,
+                    'absent_informed': is_informed,
+                    'remarks': f'Admin monthly correction: {status}',
+                }
+            )
+
+            # Log the change for audit trail
+            if not created and existing:
+                if existing.is_present != is_present or existing.absent_informed != is_informed or existing.remarks != rec.remarks:
+                    AttendanceAuditLog.objects.create(
+                        attendance=rec,
+                        updated_by=request.user,
+                        previous_status=existing.is_present,
+                        new_status=is_present,
+                        previous_remarks=existing.remarks,
+                        new_remarks=f'Admin monthly correction: {status}'
+                    )
+
+            saved_count += 1
+
+        month_name = NEPALI_MONTH_SHORT_NAMES[month_int - 1]
+        messages.success(
+            request, 
+            f"Monthly attendance for {student.name} updated to {status} successfully ({saved_count} records processed)."
+        )
+        return redirect(f"{request.path}?grade={grade_id or ''}&month={month}&year={year}")
+
+    # GET request - show the monthly report with edit mode
+    from django.shortcuts import render
+    month = request.GET.get('month', int(nepali_datetime.date.today().month))
+    year = request.GET.get('year', nepali_datetime.date.today().year)
+    grade_id = request.GET.get('grade')
+    section_id = request.GET.get('section')
+
+    grades = SchoolGrade.objects.filter(school=school, active=True).select_related('level').order_by('level__id', 'grade_weight', 'grade_name')
+    selected_grade = grades.filter(id=grade_id).first() if grade_id else grades.first()
+    selected_section = Section.objects.filter(id=section_id).first() if section_id else None
+
+    # Get all students for the grade/section
+    from sms.models import StudentSession
+
+    ss_query = StudentSession.objects.filter(
+        grade=selected_grade,
+        session=current_session,
+        status=True
+    ).select_related('student', 'section')
+
+    if selected_section:
+        ss_query = ss_query.filter(id=selected_section)
+
+    student_sessions = list(ss_query.order_by('section__section', 'roll_no', 'student__name'))
+
+    context = {
+        'school': school,
+        'current_session': current_session,
+        'grades': grades,
+        'selected_grade': selected_grade,
+        'selected_section': selected_section,
+        'student_sessions': student_sessions,
+        'nepali_months': NEPALI_MONTHS,
+        'years_list': [2085, 2084, 2083, 2082, 2081, 2080],
+        'selected_month': int(month) if month else None,
+        'selected_year': int(year) if year else None,
+        'edit_mode': True,
+        'nav_grades': grades,
+        'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
+    }
+    return render(request, 'attendance/monthly_report.html', context)
