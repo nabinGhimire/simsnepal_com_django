@@ -48,7 +48,7 @@
           {% endfor %}
 
           <!-- EXAM MANAGEMENT -->
-          <li class="nav-item dropdown">
+          {% comment %} <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" data-bs-auto-close="outside"
               role="button" aria-expanded="false">
               <span class="nav-link-icon d-md-none d-lg-inline-block">
@@ -72,7 +72,7 @@
               <a class="dropdown-item" href="{% url 'panel:subjectwisemarks' %}">Subjectwise Marks</a>
               <a class="dropdown-item" href="{% url 'panel:terminology_management' %}">Terminology Settings</a>
             </div>
-          </li>
+          </li> {% endcomment %}
 
           <!-- PRINT -->
           <li class="nav-item dropdown">
@@ -92,16 +92,16 @@
             <div class="dropdown-menu">
               <div class="dropdown-menu-columns">
                 <div class="dropdown-menu-column">
-                  <a class="dropdown-item" href="/panel/print/entrancecard/">Entrance Card</a>
+                  {% comment %} <a class="dropdown-item" href="/panel/print/entrancecard/">Entrance Card</a> {% endcomment %}
                   <a class="dropdown-item" href="/panel/print/studentdetail/">Student Detail</a>
-                  <a class="dropdown-item" href="{% url 'panel:printmarksform' %}?data=marksform">Marks
-                    Allocator</a>
+                  {% comment %} <a class="dropdown-item" href="{% url 'panel:printmarksform' %}?data=marksform">Marks
+                    Allocator</a> {% endcomment %}
                   <a class="dropdown-item" href="{% url 'panel:printpincodeletter' %}">Pincode
                     Letter</a>
-                  <a class="dropdown-item" href="{% url 'panel:printledger' %}">Ledger</a>
-                </div>
-                <div class="dropdown-menu-column">
-                  <a class="dropdown-item" href="{% url 'panel:marksgradesheet' %}">Marks/Grade Sheet</a>
+                  {% comment %} <a class="dropdown-item" href="{% url 'panel:printledger' %}">Ledger</a> {% endcomment %}
+                {% comment %} </div>
+                <div class="dropdown-menu-column"> {% endcomment %}
+                  {% comment %} <a class="dropdown-item" href="{% url 'panel:marksgradesheet' %}">Marks/Grade Sheet</a> {% endcomment %}
                   <a class="dropdown-item" href="{% url 'panel:print_parents' %}">Guardian</a>
                   <a class="dropdown-item" href="{% url 'panel:print_teachers' %}">Teacher</a>
                 </div>
