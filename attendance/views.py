@@ -1918,7 +1918,7 @@ def daily_attendance_update(request):
         'selected_grade': selected_grade,
         'selected_section': selected_section,
         'attendance_records': att_records,
-        'edit_mode': True,
+        'edit_mode': request.GET.get('edit_mode', False),
         'nav_grades': grades,
         'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
     }
@@ -2071,7 +2071,7 @@ def monthly_attendance_update(request):
         'years_list': [2085, 2084, 2083, 2082, 2081, 2080],
         'selected_month': int(month) if month else None,
         'selected_year': int(year) if year else None,
-        'edit_mode': True,
+        'edit_mode': request.GET.get('edit_mode', False),
         'nav_grades': grades,
         'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
     }
