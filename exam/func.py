@@ -851,18 +851,21 @@ def calculate_weighted_result(school, session, grade, target_term, student_sessi
         # (target_fm is for display/target only, not for grading denominator)
         if th_is_direct:
             weighted_th_mo = curr_th_mo
-            weighted_th_fm = curr_th_fm if curr_th_fm > 0 else target_fm_th
+            weighted_th_fm = curr_th_fm  # Use actual FM, no target FM fallback
         else:
-            # Weighted: if scaled FM is 0 but we have marks, avoid division by zero
-            if weighted_th_fm == 0 and weighted_th_mo != 0:
-                weighted_th_fm = target_fm_th
+            # Weighted from source terms: use calculated FM as-is.
+            # The proportional relationship between MO and FM from source terms
+            # is maintained; no target FM rescaling.
+            pass  # Remove the target_fm_th fallback
         
         if pr_is_direct:
             weighted_pr_mo = curr_pr_mo
-            weighted_pr_fm = curr_pr_fm if curr_pr_fm > 0 else target_fm_pr
+            weighted_pr_fm = curr_pr_fm  # Use actual FM, no target FM fallback
         else:
-            if weighted_pr_fm == 0 and weighted_pr_mo != 0:
-                weighted_pr_fm = target_fm_pr
+            # Weighted from source terms: use calculated FM as-is.
+            # The proportional relationship between MO and FM from source terms
+            # is maintained; no target FM rescaling.
+            pass  # Remove the target_fm_pr fallback
         
         # Calculate percentages (full precision, no rounding yet)
         th_percent = (weighted_th_mo / weighted_th_fm * 100) if weighted_th_fm > 0 else Decimal('0')
