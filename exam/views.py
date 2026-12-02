@@ -1225,6 +1225,12 @@ def marksgradesheet(request):
 
         # Get grading config
         config = _get_grade_config(school, session, grade)
+        result_type = request.POST.get('result_type')
+        if result_type in {'0', '1', '2'}:
+            config['grading_type'] = int(result_type)
+        calculation_type = request.POST.get('calculation_type', request.POST.get('calc_type'))
+        if calculation_type in {'legacy', 'weighted'}:
+            config['calculation_type'] = calculation_type
 
         # Get students
         students_qs = StudentSession.objects.filter(
@@ -1293,8 +1299,9 @@ def marksgradesheet(request):
         mo_dict = {}
         for item in student_data:
             for sub_id, sub_data in item['mo_dict'].items():
+                student_subject_prefix = f"{item['student'].student.reg_no}_{sub_id}"
                 for term_id in term_list:
-                    prefix = f"{item['student'].student.reg_no}_{sub_id}_{term_id}"
+                    prefix = f"{student_subject_prefix}_{term_id}"
                     mo_dict[f"{prefix}_th_grade"] = sub_data.get('th_grade', '-')
                     mo_dict[f"{prefix}_th_symbol"] = sub_data.get('th_symbol', '')
                     mo_dict[f"{prefix}_th_point"] = sub_data.get('th_point', '-')
@@ -1304,6 +1311,9 @@ def marksgradesheet(request):
                     mo_dict[f"{prefix}_total_grade"] = sub_data.get('total_grade', '-')
                     mo_dict[f"{prefix}_total_symbol"] = sub_data.get('total_symbol', '')
                     mo_dict[f"{prefix}_total_point"] = sub_data.get('total_point', '-')
+                mo_dict[f"{student_subject_prefix}_total_grade"] = sub_data.get('total_grade', '-')
+                mo_dict[f"{student_subject_prefix}_total_symbol"] = sub_data.get('total_symbol', '')
+                mo_dict[f"{student_subject_prefix}_total_grade_point"] = sub_data.get('total_point', '-')
 
         # Add GPA and remarks to mo_dict for each student (panel template expects these via JS)
         for item in student_data:

@@ -48,6 +48,7 @@ test_*.js
 debug_*.py
 extract*.py
 verify*.py
+!exam/tests.py
 move*.py
 import*.py
 populate*.py

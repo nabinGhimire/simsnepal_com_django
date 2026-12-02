@@ -74,14 +74,14 @@
             <div class="col-md-6">
               <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Result Type</label>
               <select name="result_type" class="exam-select">
-                <option value="0" selected>Legacy</option>
+                <option value="0">Legacy</option>
                 <option value="1">Non-Grade System</option>
                 <option value="2" selected>New Grading System</option>
               </select>
             </div>
             <div class="col-md-6">
               <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Calculation</label>
-              <select name="calc_type" class="exam-select">
+              <select name="calculation_type" class="exam-select">
                 <option value="legacy" {% if live_calc_type == 'legacy' %}selected{% endif %}>Legacy</option>
                 <option value="weighted" {% if live_calc_type != 'legacy' %}selected{% endif %}>Weighted</option>
               </select>

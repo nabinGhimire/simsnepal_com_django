@@ -892,6 +892,13 @@ def calculate_weighted_result(school, session, grade, target_term, student_sessi
                 pr_fail = Decimal(str(pr_gp)) < pr_pass_value
             elif pr_pass_type == 'marks':
                 pr_fail = weighted_pr_mo < pr_pass_value
+
+        # A component graded NG must fail even when a configured pass threshold
+        # is lower than the grading scale's minimum passing percentage.
+        _, _, th_gp = get_grade_point(float(th_percent))
+        th_fail = th_fail or th_gp < 1.6
+        _, _, pr_gp = get_grade_point(float(pr_percent))
+        pr_fail = pr_fail or pr_gp < 1.6
         
         # Calculate subject totals
         subject_mo = weighted_th_mo + weighted_pr_mo
@@ -1214,20 +1221,24 @@ def calculate_student_result(school, session, grade, term, student_session, conf
                     fail_count += 1
             else:
                 # Legacy (0) uses combined grade
-                mo_dict[sub_id]['th_grade'] = wr['subject_grade']
-                mo_dict[sub_id]['th_symbol'] = wr['subject_symbol']
-                mo_dict[sub_id]['th_point'] = float(wr['subject_gp'])
-                mo_dict[sub_id]['pr_grade'] = wr['subject_grade']
-                mo_dict[sub_id]['pr_symbol'] = wr['subject_symbol']
-                mo_dict[sub_id]['pr_point'] = float(wr['subject_gp'])
+                subject_failed = wr['th_fail'] or wr['pr_fail']
+                subject_grade = "NG" if subject_failed else wr['subject_grade']
+                subject_symbol = "" if subject_failed else wr['subject_symbol']
+                subject_point = 0 if subject_failed else float(wr['subject_gp'])
+                mo_dict[sub_id]['th_grade'] = subject_grade
+                mo_dict[sub_id]['th_symbol'] = subject_symbol
+                mo_dict[sub_id]['th_point'] = subject_point
+                mo_dict[sub_id]['pr_grade'] = subject_grade
+                mo_dict[sub_id]['pr_symbol'] = subject_symbol
+                mo_dict[sub_id]['pr_point'] = subject_point
                 mo_dict[sub_id]['th_fail'] = wr['th_fail']
                 mo_dict[sub_id]['pr_fail'] = wr['pr_fail']
-                mo_dict[sub_id]['total_grade'] = wr['subject_grade']
-                mo_dict[sub_id]['total_symbol'] = wr['subject_symbol']
-                mo_dict[sub_id]['total_point'] = float(wr['subject_gp'])
+                mo_dict[sub_id]['total_grade'] = subject_grade
+                mo_dict[sub_id]['total_symbol'] = subject_symbol
+                mo_dict[sub_id]['total_point'] = subject_point
                 
-                cgpa_sum += wr['subject_gp']
-                if wr['th_fail'] or wr['pr_fail']:
+                cgpa_sum += Decimal(str(subject_point))
+                if subject_failed:
                     fail_count += 1
         elif grading_type == 2:
             g_obj = GradeAndGpaNew(
@@ -1245,9 +1256,7 @@ def calculate_student_result(school, session, grade, term, student_session, conf
             mo_dict[sub_id]['total_symbol'] = g_obj.total_symbol
             mo_dict[sub_id]['total_point'] = g_obj.total_point
             cgpa_sum += Decimal(str(g_obj.total_point))
-            if g_obj.th_fail:
-                fail_count += 1
-            if g_obj.pr_fail:
+            if g_obj.total_fm > 0 and g_obj.total_point < 1.6:
                 fail_count += 1
         elif grading_type == 1:
             if th_fm > 0 and pr_fm > 0:
@@ -1262,19 +1271,26 @@ def calculate_student_result(school, session, grade, term, student_session, conf
             else:
                 th_obj = pr_obj = None
             
+            th_failed = bool(th_obj and (th_obj.fail > 0 or th_obj.th_point < 1.6))
+            pr_failed = bool(pr_obj and (pr_obj.fail > 0 or pr_obj.pr_point < 1.6))
+
             if th_obj:
-                mo_dict[sub_id]['th_grade'] = th_obj.th_grade
-                mo_dict[sub_id]['th_symbol'] = th_obj.th_symbol
+                mo_dict[sub_id]['th_grade'] = "NG" if th_failed else th_obj.th_grade
+                mo_dict[sub_id]['th_symbol'] = "" if th_failed else th_obj.th_symbol
                 mo_dict[sub_id]['th_point'] = th_obj.th_point
-                mo_dict[sub_id]['th_fail'] = th_obj.fail > 0
+                mo_dict[sub_id]['th_fail'] = th_failed
                 cgpa_sum += Decimal(str(th_obj.th_point))
             if pr_obj:
-                mo_dict[sub_id]['pr_grade'] = pr_obj.pr_grade
-                mo_dict[sub_id]['pr_symbol'] = pr_obj.pr_symbol
+                mo_dict[sub_id]['pr_grade'] = "NG" if pr_failed else pr_obj.pr_grade
+                mo_dict[sub_id]['pr_symbol'] = "" if pr_failed else pr_obj.pr_symbol
                 mo_dict[sub_id]['pr_point'] = pr_obj.pr_point
-                mo_dict[sub_id]['pr_fail'] = pr_obj.fail > 0
+                mo_dict[sub_id]['pr_fail'] = pr_failed
                 cgpa_sum += Decimal(str(pr_obj.pr_point))
-            if th_obj and pr_obj:
+            if th_failed or pr_failed:
+                mo_dict[sub_id]['total_grade'] = "NG"
+                mo_dict[sub_id]['total_symbol'] = ""
+                mo_dict[sub_id]['total_point'] = 0
+            elif th_obj and pr_obj:
                 mo_dict[sub_id]['total_grade'] = th_obj.total_grade
                 mo_dict[sub_id]['total_symbol'] = th_obj.total_symbol
                 mo_dict[sub_id]['total_point'] = th_obj.total_point
@@ -1286,9 +1302,7 @@ def calculate_student_result(school, session, grade, term, student_session, conf
                 mo_dict[sub_id]['total_grade'] = pr_obj.total_grade
                 mo_dict[sub_id]['total_symbol'] = pr_obj.total_symbol
                 mo_dict[sub_id]['total_point'] = pr_obj.total_point
-            if th_obj and th_obj.fail > 0:
-                fail_count += 1
-            if pr_obj and pr_obj.fail > 0:
+            if th_failed or pr_failed:
                 fail_count += 1
         else:
             g_obj = GradeAndGpa(float(th_fm), float(pr_fm), float(th_mo), float(pr_mo), priority)
@@ -1304,9 +1318,7 @@ def calculate_student_result(school, session, grade, term, student_session, conf
             mo_dict[sub_id]['total_symbol'] = g_obj.total_symbol
             mo_dict[sub_id]['total_point'] = g_obj.total_point
             cgpa_sum += Decimal(str(g_obj.total_point))
-            if g_obj.th_fail:
-                fail_count += 1
-            if g_obj.pr_fail:
+            if g_obj.total_fm > 0 and g_obj.total_point < 1.6:
                 fail_count += 1
         
         mo_dict[sub_id]['gradepoint'] = float(mo_dict[sub_id].get('total_point', 0))
