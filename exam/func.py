@@ -895,10 +895,12 @@ def calculate_weighted_result(school, session, grade, target_term, student_sessi
 
         # A component graded NG must fail even when a configured pass threshold
         # is lower than the grading scale's minimum passing percentage.
-        _, _, th_gp = get_grade_point(float(th_percent))
-        th_fail = th_fail or th_gp < 1.6
-        _, _, pr_gp = get_grade_point(float(pr_percent))
-        pr_fail = pr_fail or pr_gp < 1.6
+        if weighted_th_fm > 0:
+            _, _, th_gp = get_grade_point(float(th_percent))
+            th_fail = th_fail or th_gp < 1.6
+        if weighted_pr_fm > 0:
+            _, _, pr_gp = get_grade_point(float(pr_percent))
+            pr_fail = pr_fail or pr_gp < 1.6
         
         # Calculate subject totals
         subject_mo = weighted_th_mo + weighted_pr_mo
@@ -1180,10 +1182,14 @@ def calculate_student_result(school, session, grade, term, student_session, conf
             
             # For grading_type 1 (Non-Grade) and 2 (New Grading), we need separate TH/PR grades
             if grading_type in (1, 2):
-                # Get TH grade from TH percent
-                th_grade, th_symbol, th_point = get_grade_point(float(wr['th_percent']))
-                # Get PR grade from PR percent
-                pr_grade, pr_symbol, pr_point = get_grade_point(float(wr['pr_percent']))
+                if wr['weighted_th_fm'] > 0:
+                    th_grade, th_symbol, th_point = get_grade_point(float(wr['th_percent']))
+                else:
+                    th_grade, th_symbol, th_point = "-", "", "-"
+                if wr['weighted_pr_fm'] > 0:
+                    pr_grade, pr_symbol, pr_point = get_grade_point(float(wr['pr_percent']))
+                else:
+                    pr_grade, pr_symbol, pr_point = "-", "", "-"
                 
                 # A failed component is NG with zero point, matching the
                 # non-weighted new grading behaviour.
