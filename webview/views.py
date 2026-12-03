@@ -22,6 +22,17 @@ signer = TimestampSigner(key=settings.SIMS_WEBVIEW_SIGNER_KEY, salt='')
 def get_current_session():
     return EduSession.objects.filter(status=True).first()
 
+
+def _is_parent_term_published(term, live_result, grade_id, live_grade_list):
+    return (
+        term.active
+        and term.status_id in (2, 3)
+        and live_result is not None
+        and live_result.status
+        and int(grade_id) in live_grade_list
+    )
+
+
 def normalize_nepali_phone(phone_str):
     if not phone_str:
         return ""
@@ -279,15 +290,11 @@ def parent_result(request):
     # Get school-wide live result settings (term + grade_list + status)
     live_result_obj = LiveResult.objects.filter(school=students.first().school).first() if students.exists() else None
     live_grade_list = []
-    live_result_status = False
-    live_result_term = None
     if live_result_obj:
         try:
             live_grade_list = json.loads(live_result_obj.grade_list or "[]")
         except Exception:
             live_grade_list = []
-        live_result_status = live_result_obj.status
-        live_result_term = live_result_obj.term
         
     for student in students:
         ss_qs = StudentSession.objects.filter(
@@ -321,14 +328,8 @@ def parent_result(request):
         
         terms_list = []
         for term in terms:
-            # A term is visible to parents if ALL of:
-            # 1. Term status is published (Previous Exam or Current Result Published)
-            # 2. LiveResult publishing is enabled for the school
-            # 3. Student's grade is in LiveResult.grade_list
-            term_published = (
-                term.status_id in (2, 3)  # 2=Previous Exam, 3=Current Result Published
-                and live_result_status
-                and int(ss.grade.id) in live_grade_list
+            term_published = _is_parent_term_published(
+                term, live_result_obj, ss.grade.id, live_grade_list
             )
                 
             terms_list.append({
@@ -432,7 +433,7 @@ def parent_result_detail(request):
             "error_message": "The requested term was not found."
         })
     
-    if term.status_id != 3:
+    if term.status_id not in (2, 3):
         return render(request, "webview/error.html", {
             "error_title": "Results Not Published",
             "error_message": "Results for this term are not yet published."
@@ -451,26 +452,20 @@ def parent_result_detail(request):
 
     # Verify this grade is included in LiveResult grade_list for this school
     live_result_obj = LiveResult.objects.filter(school=student.school).first()
-    if live_result_obj:
-        try:
-            live_grade_list = json.loads(live_result_obj.grade_list or "[]")
-        except Exception:
-            live_grade_list = []
-        if not live_result_obj.status:
+    try:
+        live_grade_list = json.loads(live_result_obj.grade_list or "[]") if live_result_obj else []
+    except Exception:
+        live_grade_list = []
+    if not _is_parent_term_published(term, live_result_obj, ss.grade.id, live_grade_list):
+        if not live_result_obj or not live_result_obj.status:
             return render(request, "webview/error.html", {
                 "error_title": "Results Not Published",
                 "error_message": "Result publishing is disabled for this school."
             })
-        if int(live_result_obj.term) != int(term.id):
-            return render(request, "webview/error.html", {
-                "error_title": "Wrong Term",
-                "error_message": f"Results for term '{term.term_name}' are not the currently published term."
-            })
-        if int(ss.grade.id) not in live_grade_list:
-            return render(request, "webview/error.html", {
-                "error_title": "Results Not Published for Your Grade",
-                "error_message": f"Results for {ss.grade.grade_name} are not published for this term."
-            })
+        return render(request, "webview/error.html", {
+            "error_title": "Results Not Published for Your Grade",
+            "error_message": f"Results for {ss.grade.grade_name} are not published for this term."
+        })
     
     # Read per-grade result config (falls back to school-wide defaults if none)
     from exam.models import GradeResultConfig
