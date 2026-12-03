@@ -479,6 +479,104 @@ def parent_result_detail(request):
     ledger_type = grade_config.ledger_type if grade_config else 1
     calculation_type = grade_config.calculation_type if grade_config else 'legacy'
     assessment_source = grade_config.assessment_source if grade_config else 'exam'
+
+    if grading_type == 2:
+        from exam.func import calculate_student_result
+        from panel.func import get_grade_point_from_point
+
+        result = calculate_student_result(
+            student.school,
+            current_session,
+            ss.grade,
+            term,
+            ss,
+            {
+                'grading_type': grading_type,
+                'ledger_type': ledger_type,
+                'calculation_type': calculation_type,
+                'assessment_source': assessment_source,
+            },
+        )
+        marks_by_subject = {
+            mark.subject_id: mark
+            for mark in MarkObtained.objects.filter(
+                student=student,
+                session=current_session,
+                school=student.school,
+                grade=ss.grade,
+                term=term,
+            )
+        }
+
+        result_rows = []
+        has_ng = result['fail_count'] > 0
+        for subject in result['subjects']:
+            subject_result = result['mo_dict'][subject.id]
+            mark = marks_by_subject.get(subject.id)
+            is_absent = bool(mark and mark.is_absent)
+            failed = bool(
+                is_absent
+                or subject_result.get('th_fail')
+                or subject_result.get('pr_fail')
+            )
+            has_ng = has_ng or is_absent
+            total_grade = subject_result.get('total_grade', '-')
+            total_symbol = subject_result.get('total_symbol', '')
+            result_rows.append({
+                'subject': subject.subject,
+                'th_fm': subject_result.get('th_fm', 0),
+                'th_mo': subject_result.get('th_mo', 0),
+                'pr_fm': subject_result.get('pr_fm', 0),
+                'pr_mo': subject_result.get('pr_mo', 0),
+                'total_mo': subject_result.get(
+                    '_subject_mo',
+                    subject_result.get('th_mo', 0) + subject_result.get('pr_mo', 0),
+                ),
+                'total_fm': subject_result.get(
+                    '_subject_fm',
+                    subject_result.get('th_fm', 0) + subject_result.get('pr_fm', 0),
+                ),
+                'final_grade': 'Abs' if is_absent else f"{total_grade}{total_symbol}".strip(),
+                'final_gp': 0 if is_absent else subject_result.get('total_point', 0),
+                'is_absent': is_absent,
+                'failed': failed,
+            })
+
+        gpa = 0 if has_ng else result['cgpa']
+        gpa_grade, gpa_symbol = get_grade_point_from_point(float(gpa)) if gpa > 0 else ('NG', ' ')
+        terminology = SchoolTerminology.objects.filter(school=student.school).first()
+        attendance = Attendance.objects.filter(
+            reg_no=student,
+            grade=ss.grade,
+            session=current_session,
+            term=term,
+        ).first()
+        context = {
+            'student': student,
+            'grade': ss.grade,
+            'section': ss.section,
+            'roll_no': ss.roll_no,
+            'term': term,
+            'session': current_session,
+            'result_rows': result_rows,
+            'grand_total_mo': result['total_mo'],
+            'grand_total_fm': result['total_fm'],
+            'gpa': gpa,
+            'gpa_grade': f"{gpa_grade}{gpa_symbol}".strip(),
+            'has_ng': has_ng,
+            'overall_percent': result['percentage'],
+            'attendance': attendance,
+            'th_short': terminology.theory_short if terminology else 'TH',
+            'pr_short': terminology.practical_short if terminology else 'PR',
+            'current_session': current_session,
+            'grading_type': grading_type,
+            'ledger_type': ledger_type,
+            'calculation_type': calculation_type,
+            'assessment_source': assessment_source,
+            'result_type_label': 'New Grading System',
+            'ledger_type_label': 'Grade Ledger' if ledger_type == 2 else 'Marks Ledger',
+        }
+        return render(request, "webview/parent_result_detail.html", context)
     
     # Get marks obtained
     marks = MarkObtained.objects.filter(
