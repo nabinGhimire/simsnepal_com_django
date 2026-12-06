@@ -2,89 +2,107 @@
 {% block title %}Full Marks — {{ grade }} {{ exam_term.term_name }}{% endblock %}
 
 {% block exam_content %}
-<div class="card shadow-sm mb-2" style="border:1px solid var(--exam-border);border-radius:8px;">
+<div style="padding:1rem;">
+
   <!-- Header -->
-  <div class="card-header bg-white exam-card-header">
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-      <div>
-        <h6 class="m-0" style="font-weight:700;color:var(--exam-text-dark);font-size:0.92rem;">
-          Full Marks — Grade {{ grade|upper }} &nbsp;·&nbsp; {{ exam_term.term_name|upper }}
-        </h6>
-        <span style="font-size:0.72rem;color:var(--exam-text-muted);">{{ school.name }} &nbsp;·&nbsp; {{ edusession.year }}</span>
-      </div>
-      <a href="{% url 'exam:full_marks' %}" class="exam-btn exam-btn-ghost px-3" style="font-size:0.78rem;">← Back</a>
-    </div>
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Full Marks — Grade {{ grade|upper }} · {{ exam_term.term_name|upper }}</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">{{ school.name }} · {{ edusession.year }}</p>
   </div>
 
-  {% if messages %}
-  {% for msg in messages %}
-  <div class="alert alert-success py-2 px-3 m-2" style="font-size:0.8rem;border-radius:6px;">{{ msg }}</div>
-  {% endfor %}
-  {% endif %}
+  <div style="max-width:900px;">
 
-  <form action="" method="POST">
-    {% csrf_token %}
-    <div class="table-responsive">
-      <table class="table table-vcenter exam-table mb-0">
-        <thead>
-          <tr>
-            <th>Subject</th>
-            <th colspan="2" class="text-center">Full Marks</th>
-            <th colspan="2" class="text-center">Pass Marks</th>
-          </tr>
-          <tr>
-            <th></th>
-            <th class="text-center" style="width:100px;">Theory</th>
-            <th class="text-center" style="width:100px;">Practical</th>
-            <th class="text-center" style="width:100px;">Theory</th>
-            <th class="text-center" style="width:100px;">Practical</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% if gs %}
-            {% for subject in subjects %}
-            <tr>
-              <td class="font-weight-medium">{{ subject.subject.subject }}</td>
-              <td class="text-center">{{ subject.th_fm }}</td>
-              <td class="text-center">{{ subject.pr_fm }}</td>
-              <td class="text-center">{{ subject.th_pm }}</td>
-              <td class="text-center">{{ subject.pr_pm }}</td>
-            </tr>
-            {% endfor %}
-          {% else %}
-            {% for subject in subjects %}
-            <tr>
-              <td class="font-weight-medium">{{ subject.subject }}</td>
-              <td class="text-center">
-                <input type="number" name="{{ subject.id }}_th_full" value="0" class="form-control form-control-sm mx-auto" style="width:80px;">
-              </td>
-              <td class="text-center">
-                <input type="number" name="{{ subject.id }}_pr_full" value="0" class="form-control form-control-sm mx-auto" style="width:80px;">
-              </td>
-              <td class="text-center">
-                <input type="number" name="{{ subject.id }}_th_pass" value="0" class="form-control form-control-sm mx-auto" style="width:80px;">
-              </td>
-              <td class="text-center">
-                <input type="number" name="{{ subject.id }}_pr_pass" value="0" class="form-control form-control-sm mx-auto" style="width:80px;">
-              </td>
-            </tr>
-            {% endfor %}
-          {% endif %}
-        </tbody>
-      </table>
+    {% if messages %}
+    {% for msg in messages %}
+    <div class="alert alert-success" style="font-size:0.85rem;border-radius:8px;padding:0.5rem 0.75rem;margin-bottom:1rem;">{{ msg }}</div>
+    {% endfor %}
+    {% endif %}
+
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--exam-border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Subject Marks Configuration</div>
+            <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:2px;">Set full marks and pass marks for each subject</div>
+          </div>
+          <a href="{% url 'exam:full_marks' %}" class="exam-btn exam-btn-ghost" style="font-size:0.82rem;padding:0.38rem 0.75rem;">
+            <i class="fa-solid fa-arrow-left me-1"></i> Back
+          </a>
+        </div>
+      </div>
+      <div style="padding:12px 14px;">
+        <form action="" method="POST">
+          {% csrf_token %}
+          <div class="table-responsive">
+            <table class="table table-vcenter" style="font-size:0.82rem;">
+              <thead style="background:var(--exam-bg-light);">
+                <tr>
+                  <th style="width:40px;padding:0.5rem;">#</th>
+                  <th style="padding:0.5rem;">Subject</th>
+                  <th colspan="2" class="text-center" style="padding:0.5rem;">Full Marks</th>
+                  <th colspan="2" class="text-center" style="padding:0.5rem;">Pass Marks</th>
+                </tr>
+                <tr style="background:var(--exam-bg-light);">
+                  <th style="width:40px;padding:0.5rem;"></th>
+                  <th style="padding:0.5rem;"></th>
+                  <th class="text-center" style="width:100px;padding:0.5rem;">Theory</th>
+                  <th class="text-center" style="width:100px;padding:0.5rem;">Practical</th>
+                  <th class="text-center" style="width:100px;padding:0.5rem;">Theory</th>
+                  <th class="text-center" style="width:100px;padding:0.5rem;">Practical</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% if gs %}
+                  {% for subject in subjects %}
+                  <tr>
+                    <td class="text-muted" style="padding:0.5rem;">{{ forloop.counter }}</td>
+                    <td class="fw-medium" style="padding:0.5rem;">{{ subject.subject.subject }}</td>
+                    <td class="text-center" style="padding:0.5rem;">{{ subject.th_fm }}</td>
+                    <td class="text-center" style="padding:0.5rem;">{{ subject.pr_fm }}</td>
+                    <td class="text-center" style="padding:0.5rem;">{{ subject.th_pm }}</td>
+                    <td class="text-center" style="padding:0.5rem;">{{ subject.pr_pm }}</td>
+                  </tr>
+                  {% endfor %}
+                {% else %}
+                  {% for subject in subjects %}
+                  <tr>
+                    <td class="text-muted" style="padding:0.5rem;">{{ forloop.counter }}</td>
+                    <td class="fw-medium" style="padding:0.5rem;">{{ subject.subject }}</td>
+                    <td class="text-center" style="padding:0.5rem;">
+                      <input type="number" name="{{ subject.id }}_th_full" value="0" class="form-control form-control-sm" style="width:80px;font-size:0.78rem;">
+                    </td>
+                    <td class="text-center" style="padding:0.5rem;">
+                      <input type="number" name="{{ subject.id }}_pr_full" value="0" class="form-control form-control-sm" style="width:80px;font-size:0.78rem;">
+                    </td>
+                    <td class="text-center" style="padding:0.5rem;">
+                      <input type="number" name="{{ subject.id }}_th_pass" value="0" class="form-control form-control-sm" style="width:80px;font-size:0.78rem;">
+                    </td>
+                    <td class="text-center" style="padding:0.5rem;">
+                      <input type="number" name="{{ subject.id }}_pr_pass" value="0" class="form-control form-control-sm" style="width:80px;font-size:0.78rem;">
+                    </td>
+                  </tr>
+                  {% endfor %}
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+
+          <div style="border-top:1px solid var(--exam-border);padding-top:10px;text-align:right;">
+            {% if gs %}
+              <a href="{% url 'exam:edit_full_marks' grade=grade.id term=exam_term.id %}" class="exam-btn exam-btn-ghost" style="font-size:0.82rem;padding:0.38rem 1rem;font-weight:600;">
+                <i class="fa-solid fa-pen me-1"></i> Edit Marks
+              </a>
+            {% else %}
+              <button type="submit" class="exam-btn exam-btn-success" style="font-size:0.82rem;padding:0.38rem 1rem;font-weight:600;">
+                <i class="fa-solid fa-check me-1"></i> Save Full Marks
+              </button>
+            {% endif %}
+          </div>
+        </form>
+      </div>
     </div>
 
-    <div class="exam-save-footer d-flex justify-content-end gap-2">
-      {% if gs %}
-        <a href="{% url 'exam:edit_full_marks' grade=grade.id term=exam_term.id %}" class="exam-btn exam-btn-ghost px-4" style="font-weight:600;">
-          <i class="fa-solid fa-pen me-1"></i> Edit Marks
-        </a>
-      {% else %}
-        <button type="submit" class="exam-btn exam-btn-success px-4" style="font-weight:600;">
-          <i class="fa-solid fa-check me-1"></i> Save Full Marks
-        </button>
-      {% endif %}
-    </div>
-  </form>
+  </div>
+
 </div>
 {% endblock %}

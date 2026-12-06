@@ -2,56 +2,78 @@
 {% block title %}Full Marks Setup{% endblock %}
 
 {% block exam_content %}
-<div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;max-width:700px;">
-  <div class="card-body">
-    <form action="/exam/inputfullmarksredirector/" method="POST" target="_blank" class="form-horizontal">
-      {% csrf_token %}
+<div style="padding:1rem;">
 
-      <div class="mb-3 row">
-        <label class="col-3 col-form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">School</label>
-        <div class="col">
-          <div class="form-control-plaintext font-weight-bold">{{ school.name }}</div>
-        </div>
-      </div>
-      <div class="mb-3 row">
-        <label class="col-3 col-form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Location</label>
-        <div class="col">
-          <div class="form-control-plaintext">{{ school.location|default:"—" }}</div>
-        </div>
-      </div>
-      <div class="mb-3 row">
-        <label class="col-3 col-form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Academic Year</label>
-        <div class="col">
-          <div class="form-control-plaintext">{{ edusession.year|default:"—" }}</div>
-        </div>
-      </div>
-      <hr class="my-3">
-      <div class="mb-3 row">
-        <label class="col-3 col-form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Exam Term</label>
-        <div class="col">
-          <select name="term" id="term" class="exam-select">
-            {% for exam_type in exam_types %}
-            <option value="{{ exam_type.id }}">{{ exam_type.term_name|upper }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="mb-3 row">
-        <label class="col-3 col-form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Grade</label>
-        <div class="col">
-          <select name="grade" id="grade" class="exam-select">
-            {% for grade in grades %}
-            <option value="{{ grade.id }}">{{ grade|upper }}</option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-      <div class="form-footer text-end mt-4">
-        <button type="submit" name="submit" class="exam-btn exam-btn-primary px-4">
-          <i class="fa-solid fa-arrow-right me-1"></i> Next Step
-        </button>
-      </div>
-    </form>
+  <!-- Header -->
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Full Marks Setup</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">Set the full marks and pass marks per subject, term, and grade</p>
   </div>
+
+  <div style="max-width:750px;">
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-edit" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+          </div>
+          <div>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Full Marks Configuration</div>
+            <div style="font-size:0.78rem;color:var(--exam-text-muted);">Configure marks per subject, term, and grade</div>
+          </div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Select the parameters and proceed to set full marks.</p>
+        <form action="/exam/inputfullmarksredirector/" method="POST" target="_blank">
+          {% csrf_token %}
+
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;">
+            <div style="margin-bottom:10px;">
+              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">School</div>
+              <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ school.name }}</div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Location</div>
+              <div style="font-size:0.85rem;font-weight:600;color:var(--exam-text-dark);">{{ school.location|default:"—" }}</div>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--exam-border);padding-top:10px;margin-bottom:10px;">
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              <div style="margin-bottom:10px;">
+                <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Academic Year</div>
+                <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ edusession.year|default:"—" }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Exam Term</label>
+              <select name="term" id="term" class="form-select" style="font-size:0.78rem;">
+                {% for exam_type in exam_types %}
+                <option value="{{ exam_type.id }}">{{ exam_type.term_name|upper }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Grade</label>
+              <select name="grade" id="grade" class="form-select" style="font-size:0.78rem;">
+                {% for grade in grades %}
+                <option value="{{ grade.id }}">{{ grade|upper }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--exam-border);padding-top:10px;text-align:right;">
+            <button type="submit" name="submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.38rem 1rem;">
+              <i class="fa-solid fa-arrow-right me-1"></i> Next Step
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}

@@ -2,110 +2,115 @@
 {% block title %}Exam Terminologies{% endblock %}
 
 {% block exam_content %}
-<div class="mb-2 py-2 px-3 bg-white" style="border:1px solid var(--exam-border);border-radius:8px;">
-  <h6 class="m-0" style="font-weight:700;color:var(--exam-text-dark);">Exam Terminologies</h6>
-  <span style="font-size:0.75rem;color:var(--exam-text-muted);">Labels used for Theory and Practical marks across the system</span>
-</div>
+<div style="padding:1rem;">
 
-<form method="POST">
-  {% csrf_token %}
+  <!-- Page header -->
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Exam Terminologies</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">Labels used for Theory and Practical marks across the system</p>
+  </div>
 
-  <div class="row g-4">
-    <div class="col-md-8">
-      <div class="card shadow-sm mb-3" style="border:1px solid var(--exam-border);border-radius:8px;">
-        <div class="card-header bg-white exam-card-header">
-          <h6 class="m-0" style="font-weight:700;font-size:0.85rem;">
-            <i class="fa-solid fa-language me-2" style="color:var(--exam-primary);"></i> Marks Terminology
-          </h6>
-          <p class="m-0 mt-1" style="font-size:0.72rem;color:var(--exam-text-muted);">Customize the labels used for Theory and Practical/Internal Evaluation throughout the grade sheets and reports. Changes apply school-wide. Defaults are "TH"/"Theory" and "PR"/"Practical".</p>
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+    <!-- Left: Marks Terminology -->
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <i class="fa-solid fa-language" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+          <h3 style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);margin:0;">Marks Terminology</h3>
         </div>
-        <div class="card-body">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label fw-bold">Theory</label>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label class="form-label">Short Label <span class="text-danger">*</span></label>
-                  <input type="text" name="theory_short" class="exam-input exam-input-sm" value="{{ terminology.theory_short|default:'TH' }}" maxlength="10" required>
-                  <div class="form-text">Used in column headers (e.g., "TH")</div>
-                </div>
-                <div class="col-6">
-                  <label class="form-label">Long Label <span class="text-danger">*</span></label>
-                  <input type="text" name="theory_long" class="exam-input exam-input-sm" value="{{ terminology.theory_long|default:'Theory' }}" maxlength="50" required>
-                  <div class="form-text">Used in legends/footers (e.g., "Theory")</div>
-                </div>
-              </div>
-            </div>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Customize labels for Theory and Practical/Internal Evaluation throughout grade sheets and reports.</p>
 
-            <div class="col-md-6">
-              <label class="form-label fw-bold">Practical / Internal Evaluation</label>
-              <div class="row g-2">
-                <div class="col-6">
-                  <label class="form-label">Short Label <span class="text-danger">*</span></label>
-                  <input type="text" name="practical_short" class="exam-input exam-input-sm" value="{{ terminology.practical_short|default:'PR' }}" maxlength="10" required>
-                  <div class="form-text">Used in column headers (e.g., "PR" or "IN")</div>
-                </div>
-                <div class="col-6">
-                  <label class="form-label">Long Label <span class="text-danger">*</span></label>
-                  <input type="text" name="practical_long" class="exam-input exam-input-sm" value="{{ terminology.practical_long|default:'Practical' }}" maxlength="50" required>
-                  <div class="form-text">Used in legends/footers (e.g., "Practical" or "Internal Evaluation")</div>
-                </div>
+        <form method="POST">
+          {% csrf_token %}
+
+          <!-- Theory -->
+          <div style="margin-bottom:10px;">
+            <div style="font-size:0.82rem;font-weight:600;color:var(--exam-text-dark);margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--exam-border);">Theory</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Short Label <span class="text-danger">*</span></label>
+                <input type="text" name="theory_short" class="form-control" style="font-size:0.78rem;" value="{{ terminology.theory_short|default:'TH' }}" maxlength="10" required>
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">e.g., "TH"</div>
+              </div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Long Label <span class="text-danger">*</span></label>
+                <input type="text" name="theory_long" class="form-control" style="font-size:0.78rem;" value="{{ terminology.theory_long|default:'Theory' }}" maxlength="50" required>
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">e.g., "Theory"</div>
               </div>
             </div>
           </div>
-        </div>
+
+          <!-- Practical -->
+          <div style="margin-bottom:12px;">
+            <div style="font-size:0.82rem;font-weight:600;color:var(--exam-text-dark);margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--exam-border);">Practical / Internal Evaluation</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Short Label <span class="text-danger">*</span></label>
+                <input type="text" name="practical_short" class="form-control" style="font-size:0.78rem;" value="{{ terminology.practical_short|default:'PR' }}" maxlength="10" required>
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">e.g., "PR"</div>
+              </div>
+              <div>
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Long Label <span class="text-danger">*</span></label>
+                <input type="text" name="practical_long" class="form-control" style="font-size:0.78rem;" value="{{ terminology.practical_long|default:'Practical' }}" maxlength="50" required>
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">e.g., "Practical"</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Save -->
+          <div style="border-top:1px solid var(--exam-border);padding-top:12px;text-align:right;">
+            <button type="submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.45rem 1.1rem;">
+              <i class="fa-solid fa-floppy-disk"></i> Save Changes
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
-    <div class="col-md-4">
-      <div class="card shadow-sm mb-3" style="border:1px solid var(--exam-border);border-radius:8px;">
-        <div class="card-header bg-white exam-card-header">
-          <h6 class="m-0" style="font-weight:700;font-size:0.85rem;">
-            <i class="fa-solid fa-eye me-2" style="color:var(--exam-primary);"></i> Preview
-          </h6>
-          <p class="m-0 mt-1" style="font-size:0.72rem;color:var(--exam-text-muted);">How labels appear in marksheets</p>
+    <!-- Right: Preview -->
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+          <i class="fa-solid fa-eye" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+          <h3 style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);margin:0;">Preview</h3>
         </div>
-        <div class="card-body">
-          <table class="table table-bordered table-sm">
-            <thead>
-              <tr class="table-light">
-                <th>Context</th>
-                <th>Theory</th>
-                <th>Practical/Internal</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Column Header (Short)</strong></td>
-                <td>{{ terminology.theory_short|default:'TH' }}</td>
-                <td>{{ terminology.practical_short|default:'PR' }}</td>
-              </tr>
-              <tr>
-                <td><strong>Legend/Footer (Long)</strong></td>
-                <td>{{ terminology.theory_long|default:'Theory' }}</td>
-                <td>{{ terminology.practical_long|default:'Practical' }}</td>
-              </tr>
-              <tr>
-                <td><strong>Acronyms Section</strong></td>
-                <td>{{ terminology.theory_short|default:'TH' }} = {{ terminology.theory_long|default:'Theory' }}</td>
-                <td>{{ terminology.practical_short|default:'PR' }} = {{ terminology.practical_long|default:'Practical' }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">How labels appear in marksheets</p>
+
+        <table class="table table-bordered table-sm mb-0" style="font-size:0.82rem;">
+          <thead>
+            <tr class="table-light">
+              <th style="font-size:0.78rem;font-weight:700;padding:6px 8px;">Context</th>
+              <th style="font-size:0.78rem;font-weight:700;padding:6px 8px;">Theory</th>
+              <th style="font-size:0.78rem;font-weight:700;padding:6px 8px;">Practical/Internal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="font-weight:600;padding:6px 8px;">Column Header</td>
+              <td style="padding:6px 8px;">{{ terminology.theory_short|default:'TH' }}</td>
+              <td style="padding:6px 8px;">{{ terminology.practical_short|default:'PR' }}</td>
+            </tr>
+            <tr>
+              <td style="font-weight:600;padding:6px 8px;">Legend/Footer</td>
+              <td style="padding:6px 8px;">{{ terminology.theory_long|default:'Theory' }}</td>
+              <td style="padding:6px 8px;">{{ terminology.practical_long|default:'Practical' }}</td>
+            </tr>
+            <tr>
+              <td style="font-weight:600;padding:6px 8px;">Acronyms</td>
+              <td style="padding:6px 8px;">{{ terminology.theory_short|default:'TH' }} = {{ terminology.theory_long|default:'Theory' }}</td>
+              <td style="padding:6px 8px;">{{ terminology.practical_short|default:'PR' }} = {{ terminology.practical_long|default:'Practical' }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
 
-  <div style="position:sticky;bottom:0;background:rgba(255,255,255,0.97);border-top:1px solid var(--exam-border);padding:10px 0;margin-top:8px;z-index:10;" class="d-flex justify-content-end">
-    <button type="submit" class="exam-btn exam-btn-primary px-4" style="font-weight:600;">
-      <i class="fa-solid fa-floppy-disk me-1"></i> Save Terminology
-    </button>
-  </div>
-</form>
+</div>
 {% endblock %}
 
 {% block scripts %}
+{{ block.super }}
 <script>
   // Live preview update
   document.querySelectorAll('input[name="theory_short"], input[name="theory_long"], input[name="practical_short"], input[name="practical_long"]').forEach(function(input) {

@@ -2,62 +2,73 @@
 {% block title %}Exam Settings{% endblock %}
 
 {% block exam_content %}
-<div class="mb-2 py-2 px-3 bg-white" style="border:1px solid var(--exam-border);border-radius:8px;">
-  <h6 class="m-0" style="font-weight:700;color:var(--exam-text-dark);">Exam Settings</h6>
-  <span style="font-size:0.75rem;color:var(--exam-text-muted);">Configure terminology and per-grade result behavior</span>
-</div>
+<div style="padding:1rem;">
 
-<div class="row g-3">
-  <!-- Terminologies Card -->
-  <div class="col-md-6">
-    <div class="card shadow-sm h-100" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body">
-        <div class="d-flex align-items-center mb-3">
-          <div class="bg-primary-lt text-primary rounded-circle p-3">
-            <i class="fa-solid fa-language"></i>
-          </div>
-          <div>
-            <h6 class="m-0 fw-bold">Terminologies</h6>
-            <p class="m-0 text-muted small">Theory / Practical labels used across marksheets</p>
-          </div>
-        </div>
-        <hr class="my-3">
-        <a href="{% url 'exam:settings_terminologies' %}" class="exam-btn exam-btn-primary w-100">
-          <i class="fa-solid fa-pen me-2"></i>Configure Terminologies
-        </a>
-      </div>
-    </div>
+  <!-- Page header -->
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Exam Settings</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">Configure terminology and per-grade result behaviour</p>
   </div>
 
-  <!-- Per-Grade Result Config Card -->
-  <div class="col-md-6">
-    <div class="card shadow-sm h-100" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body">
-        <div class="d-flex align-items-center mb-3">
-          <div class="bg-success-lt text-success rounded-circle p-3">
-            <i class="fa-solid fa-sliders"></i>
+  <!-- Two setting cards -->
+  <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;">
+
+    <!-- Terminologies -->
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-language" style="color:var(--exam-primary);font-size:0.82rem;"></i>
           </div>
           <div>
-            <h6 class="m-0 fw-bold">Per-Grade Result Config</h6>
-            <p class="m-0 text-muted small">Which class uses Exam or CAS, grading type, ledger type</p>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Terminologies</div>
+            <div style="font-size:0.78rem;color:var(--exam-text-muted);">Theory / Practical labels</div>
           </div>
         </div>
-        <hr class="my-3">
-        <a href="{% url 'exam:grade_result_config' %}" class="exam-btn exam-btn-success w-100">
-          <i class="fa-solid fa-sliders me-2"></i>Configure Per-Grade Settings
-        </a>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">
+          Change how Theory and Practical marks are labelled in grade sheets and reports. Applied system-wide.
+        </p>
+        <div style="border-top:1px solid var(--exam-border);padding-top:10px;">
+          <a href="{% url 'exam:settings_terminologies' %}" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.4rem 0.7rem;display:inline-block;">
+            <i class="fa-solid fa-pen"></i> Configure Terminologies
+          </a>
+        </div>
       </div>
     </div>
-  </div>
-</div>
 
-<div class="mt-4">
-  <div class="alert alert-info border-0 shadow-sm" style="border-left: 4px solid var(--exam-primary) !important;">
-    <h6 class="fw-bold">What each setting does</h6>
-    <ul class="mb-0 small">
-      <li><strong>Terminologies:</strong> Change how Theory/Practical labels appear (e.g. TH → "Theory", PR → "Practical"). Same for all grades.</li>
-      <li><strong>Per-Grade Config:</strong> Set per grade whether results come from <strong>Exam</strong> or <strong>CAS</strong>, choose <strong>Grading Type</strong> (Legacy / Non-Grade / New Grading), <strong>Ledger Type</strong> (Marks / Grade), and <strong>Calculation Type</strong> (Legacy / Weighted).</li>
+    <!-- Per-Grade Result Config -->
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <div style="width:32px;height:32px;border-radius:8px;background:rgba(47,179,68,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-sliders" style="color:#2fb344;font-size:0.82rem;"></i>
+          </div>
+          <div>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Per-Grade Result Config</div>
+            <div style="font-size:0.78rem;color:var(--exam-text-muted);">Grading and ledger types</div>
+          </div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">
+          Set per grade whether results use Exam or CAS, and choose grading type, ledger type, and calculation method.
+        </p>
+        <div style="border-top:1px solid var(--exam-border);padding-top:10px;">
+          <a href="{% url 'exam:grade_result_config' %}" class="exam-btn exam-btn-success" style="font-size:0.82rem;padding:0.4rem 0.7rem;display:inline-block;">
+            <i class="fa-solid fa-sliders"></i> Configure Per-Grade Settings
+          </a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Help note -->
+  <div style="border:1px solid var(--exam-border);border-left:3px solid var(--exam-primary);border-radius:6px;padding:10px 14px;background:#f8f9fa;">
+    <div style="font-size:0.82rem;font-weight:700;color:var(--exam-text-dark);margin-bottom:6px;">What each setting does</div>
+    <ul style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;padding-left:1.1em;line-height:1.7;">
+      <li><span style="font-weight:600;color:var(--exam-text-dark);">Terminologies</span> — Change how Theory/Practical labels appear, e.g. TH → "Theory", PR → "Practical". Applies to all grades.</li>
+      <li><span style="font-weight:600;color:var(--exam-text-dark);">Per-Grade Config</span> — Set whether each grade uses <strong>Exam</strong> or <strong>CAS</strong> results, and configure <strong>Grading Type</strong>, <strong>Ledger Type</strong>, and <strong>Calculation Type</strong> per grade.</li>
     </ul>
   </div>
+
 </div>
 {% endblock %}

@@ -1055,6 +1055,7 @@ def weighted_term_calculation(request):
 @login_required
 def activate_weighted_calculation(request):
     """Toggle weighted calculation mode."""
+    from exam.models import LiveResult
     if request.method != "POST":
         return HttpResponseRedirect('/exam/terms/weighted/')
 

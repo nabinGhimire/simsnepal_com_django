@@ -3,274 +3,396 @@
 {% block title %}Exam Terms{% endblock %}
 
 {% block exam_content %}
-<div class="row g-4">
-  <!-- Sidebar -->
-  <div class="col-md-3">
-    <div class="panel-sidebar">
-      <ul class="exam-sidebar-menu">
-        <li class="{% if action == 'listterm' or not action %}active{% endif %}">
-          <a href="{% url 'exam:terms' %}?action=listterm"><i class="ti ti-list"></i> <span>List Terms</span></a>
-        </li>
-        <li class="{% if action == 'addterm' %}active{% endif %}">
-          <a href="{% url 'exam:terms' %}?action=addterm"><i class="ti ti-plus"></i> <span>Add Term</span></a>
-        </li>
-        <li class="{% if action == 'result_calc' %}active{% endif %}">
-          <a href="{% url 'exam:terms' %}?action=result_calc"><i class="ti ti-calculator"></i> <span>Result Calculation</span></a>
-        </li>
-        <li>
-          <a href="{% url 'exam:weighted_calculation' %}"><i class="ti ti-adjustments"></i> <span>Weighted Calculation</span></a>
-        </li>
-      </ul>
-    </div>
+<div style="padding:1rem;">
+
+  <!-- Page header -->
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Exam Terms</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">Manage exam terms, statuses, and result calculation weights</p>
   </div>
 
-  <!-- Content -->
-  <div class="col-md-9">
-    {% if messages %}
-    {% for msg in messages %}
-    <div class="alert alert-success py-2 px-3 mb-2" style="font-size:0.8rem;border-radius:8px;">{{ msg }}</div>
-    {% endfor %}
-    {% endif %}
+  <div class="row g-4">
+    <!-- Sidebar -->
+    <div class="col-md-3">
+      <div class="panel-sidebar">
+        <ul class="exam-sidebar-menu">
+          <li class="{% if action == 'listterm' or not action %}active{% endif %}">
+            <a href="{% url 'exam:terms' %}?action=listterm"><i class="ti ti-list"></i> <span>List Terms</span></a>
+          </li>
+          <li class="{% if action == 'addterm' %}active{% endif %}">
+            <a href="{% url 'exam:terms' %}?action=addterm"><i class="ti ti-plus"></i> <span>Add Term</span></a>
+          </li>
+          <li class="{% if action == 'result_calc' %}active{% endif %}">
+            <a href="{% url 'exam:terms' %}?action=result_calc"><i class="ti ti-calculator"></i> <span>Result Calculation</span></a>
+          </li>
+          <li>
+            <a href="{% url 'exam:weighted_calculation' %}"><i class="ti ti-adjustments"></i> <span>Weighted Calculation</span></a>
+          </li>
+        </ul>
+      </div>
+    </div>
 
-    <!-- Change Term Details -->
-    {% if change_name %}
-    <div class="card shadow-sm mb-4" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body">
-        <h3 class="card-title">Change Term Details</h3>
-        <form action="{% url 'exam:terms' %}" method="POST">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="changeterm">
-          <input type="hidden" name="term_id" value="{{ term_name.id }}">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Name of Term</label>
-              <input type="text" class="form-control form-control-sm" name="term_name" value="{{ term_name.term_name }}" required>
+    <!-- Content -->
+    <div class="col-md-9">
+      {% if messages %}
+      {% for msg in messages %}
+      <div class="alert alert-success py-2 px-3 mb-2" style="font-size:0.9rem;border-radius:8px;">{{ msg }}</div>
+      {% endfor %}
+      {% endif %}
+
+      <!-- Change Term Details -->
+      {% if change_name %}
+      <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+        <div style="padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="fa-solid fa-pen" style="color:var(--exam-primary);font-size:0.82rem;"></i>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Name in Short</label>
-              <input type="text" class="form-control form-control-sm" name="term_name_in_short" value="{{ term_name.name_in_short }}">
+            <div>
+              <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Change Term Details</div>
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);">Update term information for the current session</div>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Active Status</label>
-              <select class="form-select form-control-sm" name="activeStatus">
-                <option value="1" {% if term_name.active %}selected{% endif %}>Active</option>
-                <option value="0" {% if not term_name.active %}selected{% endif %}>Disabled</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Term Status</label>
-              <select class="form-select form-control-sm" name="termStatus">
-                {% for ts in term_status %}
-                <option value="{{ ts.id }}" {% if term_name.status == ts %}selected{% endif %}>{{ ts.value }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Is Final Term?</label>
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="final_term" value="yes" {% if term_name.final_term %}checked{% endif %}>
-                <label class="form-check-label">Check if this is Final Term.</label>
+          </div>
+          <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Modify term details below. Fields marked with <span class="text-danger">*</span> are required.</p>
+          <form action="{% url 'exam:terms' %}" method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="changeterm">
+            <input type="hidden" name="term_id" value="{{ term_name.id }}">
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Name of Term <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="term_name" value="{{ term_name.term_name }}" required style="font-size:0.78rem;">
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Name in Short</label>
+                <input type="text" class="form-control" name="term_name_in_short" value="{{ term_name.name_in_short }}" style="font-size:0.78rem;">
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Active Status</label>
+                <select class="form-select" name="activeStatus" style="font-size:0.78rem;">
+                  <option value="1" {% if term_name.active %}selected{% endif %}>Active</option>
+                  <option value="0" {% if not term_name.active %}selected{% endif %}>Disabled</option>
+                </select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Term Status</label>
+                <select class="form-select" name="termStatus" style="font-size:0.78rem;">
+                  {% for ts in term_status %}
+                  <option value="{{ ts.id }}" {% if term_name.status == ts %}selected{% endif %}>{{ ts.value }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Is Final Term?</label>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="final_term" value="yes" {% if term_name.final_term %}checked{% endif %}>
+                  <label class="form-check-label" style="font-size:0.78rem;">Check if this is Final Term.</label>
+                </div>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Final Term Name</label>
+                <input type="text" class="form-control" name="final_term_name" value="{{ term_name.final_term_name }}" style="font-size:0.78rem;">
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">Name if this is Final Term.</div>
+              </div>
+              <div style="grid-column:1/-1;border-top:1px solid var(--exam-border);padding-top:10px;text-align:right;">
+                <button type="submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.38rem 1rem;">
+                  <i class="fa-solid fa-floppy-disk"></i> Save Changes
+                </button>
               </div>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Final Term Name</label>
-              <input type="text" class="form-control form-control-sm" name="final_term_name" value="{{ term_name.final_term_name }}">
-              <small class="text-muted">Name if this is Final Term.</small>
-            </div>
-            <div class="col-12">
-              <button type="submit" class="btn btn-primary btn-sm">Update Term</button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </div>
-    {% endif %}
-
-    <!-- List Terms -->
-    {% if action == 'listterm' or not action %}
-    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-vcenter table-hover exam-table mb-0">
-            <thead>
-              <tr>
-                <th style="width:50px;">S.N</th>
-                <th>Term Name</th>
-                <th style="width:80px;">In Short</th>
-                <th style="width:100px;">Active Status</th>
-                <th style="width:100px;">Exam Status</th>
-                <th style="width:80px;">Final Term</th>
-                <th style="width:120px;">Final Term Name</th>
-                <th style="width:140px;">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for term in exam_terms %}
-              <tr>
-                <td class="text-muted">{{ forloop.counter }}</td>
-                <td>
-                  <a href="{% url 'exam:terms' %}?cn={{ term.id }}" style="color:var(--exam-primary);text-decoration:none;">
-                    <strong>{{ term.term_name }}</strong>
-                  </a>
-                </td>
-                <td><code style="font-size:0.78rem;">{{ term.name_in_short|default:"—" }}</code></td>
-                <td>
-                  {% if term.active %}
-                    <span class="badge-status" style="background:#ebfbee;color:var(--exam-success);">Active</span>
-                  {% else %}
-                    <span class="badge-status" style="background:#f1f3f5;color:var(--exam-text-muted);">Disabled</span>
-                  {% endif %}
-                </td>
-                <td>{{ term.status.value }}</td>
-                <td>
-                  {% if term.final_term %}
-                    <span class="badge-status" style="background:#e3f0fb;color:#1976d2;">Yes</span>
-                  {% else %}
-                    No
-                  {% endif %}
-                </td>
-                <td>
-                  {% if term.final_term_name %}{{ term.final_term_name }}{% else %}—{% endif %}
-                </td>
-                <td>
-                  <div class="d-flex gap-1">
-                    <a href="{% url 'exam:terms' %}?action=listterm&cn={{ term.id }}" class="btn btn-xs btn-outline-secondary" style="font-size:0.7rem;padding:2px 8px;" title="Edit term (change name, status, final term)">Edit</a>
-                    <a href="{% url 'exam:full_marks' %}" class="btn btn-xs btn-outline-primary" style="font-size:0.7rem;padding:2px 8px;">Full Marks</a>
-                  </div>
-                </td>
-              </tr>
-              {% empty %}
-              <tr>
-                <td colspan="8" class="text-center text-muted py-4">
-                  <i class="fa-solid fa-calendar-xmark" style="opacity:0.3;font-size:1.5rem;display:block;margin-bottom:6px;"></i>
-                  No exam terms found for this session.
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+          </form>
         </div>
       </div>
-    </div>
-    {% endif %}
+      {% endif %}
 
-    <!-- Result Calculation -->
-    {% if action == 'result_calc' %}
-    <div class="card shadow-sm mb-4" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body">
-        <h3 class="card-title">Result Calculation</h3>
+      <!-- List Terms -->
+      {% if action == 'listterm' or not action %}
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:8px;row-gap:8px;column-gap:8px;">
         {% for term in exam_terms %}
-        {% if term.active %}
-        <div class="d-flex align-items-center justify-content-between mb-2">
-          <h4 class="mb-0">{{ term.term_name }}</h4>
-          <a href="{% url 'exam:print_ledger_from_calc' term.id %}" target="_blank" class="btn btn-sm btn-outline-primary">
-            <i class="fa-solid fa-print me-1"></i> Print Ledger
-          </a>
-        </div>
-        <form action="{% url 'exam:terms' %}" method="POST">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="result_calc">
-          <input type="hidden" name="term_id" value="{{ term.id }}">
-          <div class="table-responsive">
-            <table class="table table-vcenter table-bordered exam-table mb-0">
-              <thead>
-                <tr>
-                  <th style="width:50px;">S.N</th>
-                  <th>Term Name</th>
-                  <th style="width:120px;">Calculation (%)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for exam in exam_terms %}
-                {% if exam.id <= term.id and exam.active %}
-                <tr>
-                  <td class="text-muted">{{ forloop.counter }}</td>
-                  <td>{{ exam.term_name }}</td>
-<td>
-                      <input type="number" class="form-control form-control-sm" name="{{ exam.id }}" value="{{ saved_calculations|get_item:term.id|get_item:exam.id|default:'' }}" placeholder="without %">
-                    </td>
-                </tr>
-                {% endif %}
-                {% endfor %}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td colspan="3">
-                    <button type="submit" class="btn btn-primary btn-sm">Update Calculation</button>
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+        <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;position:relative;margin-bottom:0;">
+          <div style="padding:12px 14px;">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px;">
+              <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0;">
+                <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <i class="fa-solid fa-calendar" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+                </div>
+                <div style="min-width:0;">
+                  <a href="{% url 'exam:terms' %}?cn={{ term.id }}" style="color:var(--exam-primary);text-decoration:none;">
+                    <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ term.term_name }}</div>
+                  </a>
+                  {% if term.name_in_short %}
+                  <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:2px;">
+                    <code style="background:transparent;padding:0;font-size:0.75rem;">{{ term.name_in_short }}</code>
+                  </div>
+                  {% endif %}
+                </div>
+              </div>
+              <button type="button" class="exam-btn exam-btn-ghost p-1" style="font-size:0.7rem;min-width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;flex-shrink:0;" data-bs-toggle="modal" data-bs-target="#termDetailModal{{ term.id }}" title="View details">
+                <i class="fa-solid fa-circle-info" style="color:var(--exam-text-muted);font-size:0.75rem;"></i>
+              </button>
+            </div>
+            <div style="margin-left:42px;font-size:0.78rem;color:var(--exam-text-muted);margin-bottom:8px;line-height:1.6;">
+              {% if term.active %}
+                <span class="badge-status" style="background:#ebfbee;color:var(--exam-success);font-size:0.65rem;padding:2px 6px;">Active</span>
+              {% else %}
+                <span class="badge-status" style="background:#f1f3f5;color:var(--exam-text-muted);font-size:0.65rem;padding:2px 6px;">Disabled</span>
+              {% endif %}
+              {% if term.status.value %}
+                <span style="margin-left:8px;">
+                  <span class="badge-status" style="background:#e8eaf6;color:#3f51b5;font-size:0.65rem;padding:2px 6px;">{{ term.status.value }}</span>
+                </span>
+              {% endif %}
+              {% if term.final_term %}
+                <span class="badge-status" style="background:#e3f0fb;color:#1976d2;font-size:0.65rem;padding:2px 6px;margin-left:6px;">Final Term</span>
+              {% endif %}
+            </div>
+            <div style="margin-left:42px;padding-top:10px;display:flex;gap:6px;">
+              <a href="{% url 'exam:terms' %}?action=listterm&cn={{ term.id }}" class="exam-btn exam-btn-ghost" style="font-size:0.78rem;padding:0.35rem 0.85rem;flex:1;text-align:center;" title="Edit term">Edit</a>
+              <a href="{% url 'exam:full_marks' %}" class="exam-btn exam-btn-primary" style="font-size:0.78rem;padding:0.35rem 0.85rem;flex:1;text-align:center;">Full Marks</a>
+            </div>
           </div>
-        </form>
-        {% endif %}
+        </div>
+        {% empty %}
+        <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
+          <div style="padding:3rem 1rem;text-align:center;">
+            <i class="fa-solid fa-calendar-xmark" style="opacity:0.3;font-size:2rem;display:block;margin-bottom:8px;"></i>
+            <div style="color:var(--exam-text-muted);">No exam terms found for this session.</div>
+          </div>
+        </div>
         {% endfor %}
       </div>
-    </div>
-    {% endif %}
+      {% endif %}
 
-    <!-- Add Term -->
-    {% if action == 'addterm' %}
-    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;max-width:600px;">
-      <div class="card-body">
-        <h3 class="card-title">Add Exam Term</h3>
-        <form action="{% url 'exam:terms' %}" method="POST">
-          {% csrf_token %}
-          <input type="hidden" name="action" value="addterm">
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Term Name</label>
-              <input type="text" class="form-control form-control-sm" name="term_name" placeholder="Name of Term" required>
+      <!-- Result Calculation -->
+      {% if action == 'result_calc' %}
+      <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+        <div style="padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="fa-solid fa-calculator" style="color:var(--exam-primary);font-size:0.82rem;"></i>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Name in Short</label>
-              <input type="text" class="form-control form-control-sm" name="term_name_in_short" placeholder="Short name (e.g. 1st, Mid)">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Year</label>
-              <select name="year_id" class="form-select form-control-sm">
-                {% if current_session %}
-                <option value="{{ current_session.id }}" selected>{{ current_session.year }}</option>
-                {% else %}
-                <option value="">Select Year</option>
-                {% endif %}
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Active Status</label>
-              <select name="activeStatus" class="form-select form-control-sm">
-                <option value="1" selected>Active</option>
-                <option value="0">Disabled</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Term Status</label>
-              <select name="termStatus" class="form-select form-control-sm">
-                {% for ts in term_status %}
-                <option value="{{ ts.id }}">{{ ts.value }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Is Final Term?</label>
-              <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="final_term" value="yes">
-                <label class="form-check-label">Check if this is Final Term.</label>
-              </div>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Final Term Name</label>
-              <input type="text" class="form-control form-control-sm" name="final_term_name" placeholder="Final term name">
-              <small class="text-muted">Name if this is Final Term.</small>
-            </div>
-            <div class="col-12">
-              <button type="submit" class="btn btn-primary btn-sm">Add Term</button>
+            <div>
+              <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Result Calculation</div>
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);">Set weightage for each term's contribution to final result</div>
             </div>
           </div>
-        </form>
+          <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Enter percentage weightage for each term. Total should equal 100%.</p>
+          {% for term in exam_terms %}
+          {% if term.active %}
+          <div style="margin-bottom:1rem;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <h4 class="mb-0" style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);">{{ term.term_name }}</h4>
+              <a href="{% url 'exam:print_ledger_from_calc' term.id %}" target="_blank" class="exam-btn exam-btn-ghost" style="font-size:0.78rem;padding:0.35rem 0.85rem;">
+                <i class="fa-solid fa-print me-1"></i> Print Ledger
+              </a>
+            </div>
+            <form action="{% url 'exam:terms' %}" method="POST">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="result_calc">
+              <input type="hidden" name="term_id" value="{{ term.id }}">
+              <div class="table-responsive" style="overflow-x:auto;">
+                <table class="table table-vcenter table-bordered exam-table mb-0" style="font-size:0.78rem;white-space:nowrap;">
+                  <thead>
+                    <tr>
+                      <th style="width:40px;padding:6px 8px;">S.N</th>
+                      <th style="padding:6px 8px;">Term Name</th>
+                      <th style="width:120px;padding:6px 8px;">Calculation (%)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for exam in exam_terms %}
+                    {% if exam.id <= term.id and exam.active %}
+                    <tr>
+                      <td class="text-muted" style="padding:8px;">{{ forloop.counter }}</td>
+                      <td style="padding:8px;">{{ exam.term_name }}</td>
+                      <td style="padding:8px;">
+                        <input type="number" class="form-control" name="{{ exam.id }}" value="{{ saved_calculations|get_item:term.id|get_item:exam.id|default:'' }}" placeholder="without %" style="font-size:0.78rem;">
+                      </td>
+                    </tr>
+                    {% endif %}
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <td colspan="3" style="padding-top:10px;text-align:right;">
+                        <button type="submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.38rem 1rem;">Update Calculation</button>
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </form>
+          </div>
+          {% endif %}
+          {% endfor %}
+        </div>
       </div>
+      {% endif %}
+
+      <!-- Add Term -->
+      {% if action == 'addterm' %}
+       <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+        <div style="padding:12px 14px;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+            <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+              <i class="fa-solid fa-plus" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+            </div>
+            <div>
+              <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Add Exam Term</div>
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);">Create a new exam term for the current session</div>
+            </div>
+          </div>
+          <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Fill in the term details below. Fields marked with <span class="text-danger">*</span> are required.</p>
+          <form action="{% url 'exam:terms' %}" method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="addterm">
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Term Name <span class="text-danger">*</span></label>
+                <input type="text" class="form-control" name="term_name" placeholder="Name of Term" required style="font-size:0.78rem;">
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Name in Short</label>
+                <input type="text" class="form-control" name="term_name_in_short" placeholder="Short name (e.g. 1st, Mid)" style="font-size:0.78rem;">
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Year</label>
+                <select name="year_id" class="form-select" style="font-size:0.78rem;">
+                  {% if current_session %}
+                  <option value="{{ current_session.id }}" selected>{{ current_session.year }}</option>
+                  {% else %}
+                  <option value="">Select Year</option>
+                  {% endif %}
+                </select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Active Status</label>
+                <select name="activeStatus" class="form-select" style="font-size:0.78rem;">
+                  <option value="1" selected>Active</option>
+                  <option value="0">Disabled</option>
+                </select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Term Status</label>
+                <select name="termStatus" class="form-select" style="font-size:0.78rem;">
+                  {% for ts in term_status %}
+                  <option value="{{ ts.id }}">{{ ts.value }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Is Final Term?</label>
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" name="final_term" value="yes">
+                  <label class="form-check-label" style="font-size:0.78rem;">Check if this is Final Term.</label>
+                </div>
+              </div>
+              <div style="margin-bottom:10px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Final Term Name</label>
+                <input type="text" class="form-control" name="final_term_name" placeholder="Final term name" style="font-size:0.78rem;">
+                <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">Name if this is Final Term.</div>
+              </div>
+              <div style="grid-column:1/-1;border-top:1px solid var(--exam-border);padding-top:10px;text-align:right;">
+                <button type="submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.38rem 1rem;">
+                  <i class="fa-solid fa-plus"></i> Add Term
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </div>
+      {% endif %}
     </div>
-    {% endif %}
   </div>
 </div>
+
+<!-- Term Detail Modals -->
+{% if action == 'listterm' or not action %}
+{% for term in exam_terms %}
+<div class="modal fade" id="termDetailModal{{ term.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius:12px;border:none;">
+      <div class="modal-header" style="border-bottom:1px solid var(--exam-border);padding:14px 16px;background:var(--exam-card-bg);">
+        <h5 class="modal-title" style="font-size:0.95rem;font-weight:700;color:var(--exam-text-dark);margin:0;">{{ term.term_name }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="background:none;border:none;font-size:1.5rem;line-height:1;color:var(--exam-text-muted);opacity:0.8;padding:4px 12px;margin-top:-4px;">&times;</button>
+      </div>
+      <div class="modal-body" style="padding:16px;">
+        <div style="display:grid;gap:12px;">
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,136,119,0.05);border-radius:8px;">
+            <i class="fa-solid fa-signature" style="color:var(--exam-primary);font-size:0.9rem;width:20px;"></i>
+            <div>
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Full Name</div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--exam-text-dark);">{{ term.term_name }}</div>
+            </div>
+          </div>
+          {% if term.name_in_short %}
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,136,119,0.05);border-radius:8px;">
+            <i class="fa-solid fa-compress-alt" style="color:var(--exam-primary);font-size:0.9rem;width:20px;"></i>
+            <div>
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Short Name</div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--exam-text-dark);"><code style="background:transparent;padding:0;">{{ term.name_in_short }}</code></div>
+            </div>
+          </div>
+          {% endif %}
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,136,119,0.05);border-radius:8px;">
+            <i class="fa-solid fa-flag" style="color:var(--exam-primary);font-size:0.9rem;width:20px;"></i>
+            <div style="flex:1;">
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Active Status</div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--exam-text-dark);">
+                {% if term.active %}
+                  <span class="badge-status" style="background:#ebfbee;color:var(--exam-success);font-size:0.7rem;padding:2px 8px;">Active</span>
+                {% else %}
+                  <span class="badge-status" style="background:#f1f3f5;color:var(--exam-text-muted);font-size:0.7rem;padding:2px 8px;">Disabled</span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% if term.status.value %}
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(63,81,181,0.05);border-radius:8px;">
+            <i class="fa-solid fa-calendar-check" style="color:#3f51b5;font-size:0.9rem;width:20px;"></i>
+            <div style="flex:1;">
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Exam Status</div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--exam-text-dark);">
+                <span class="badge-status" style="background:#e8eaf6;color:#3f51b5;font-size:0.7rem;padding:2px 8px;">{{ term.status.value }}</span>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+          {% if term.final_term %}
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(25,118,210,0.05);border-radius:8px;border:1px solid #e3f0fb;">
+            <i class="fa-solid fa-star" style="color:#1976d2;font-size:0.9rem;width:20px;"></i>
+            <div>
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Final Term</div>
+              <div style="font-size:0.875rem;font-weight:600;color:#1976d2;">Yes</div>
+              {% if term.final_term_name %}
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);margin-top:1px;">{{ term.final_term_name }}</div>
+              {% endif %}
+            </div>
+          </div>
+          {% endif %}
+          {% if term.year %}
+          <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(0,136,119,0.05);border-radius:8px;">
+            <i class="fa-solid fa-calendar" style="color:var(--exam-primary);font-size:0.9rem;width:20px;"></i>
+            <div>
+              <div style="font-size:0.7rem;font-weight:600;color:var(--exam-text-muted);text-transform:uppercase;letter-spacing:0.05em;">Academic Year</div>
+              <div style="font-size:0.875rem;font-weight:600;color:var(--exam-text-dark);">{{ term.year.year }}</div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      <div class="modal-footer" style="padding:12px 16px;background:#f8f9fa;border-radius:0 0 12px 12px;">
+        <a href="{% url 'exam:terms' %}?action=listterm&cn={{ term.id }}" class="exam-btn exam-btn-ghost" style="font-size:0.78rem;padding:0.35rem 1rem;">
+          <i class="fa-solid fa-pen me-1"></i> Edit
+        </a>
+        <a href="{% url 'exam:full_marks' %}" class="exam-btn exam-btn-primary" style="font-size:0.78rem;padding:0.35rem 1rem;">
+          <i class="fa-solid fa-ruler-combined me-1"></i> Full Marks
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+
 {% endblock %}

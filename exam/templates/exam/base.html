@@ -118,8 +118,8 @@
 
   /* ═══════ Buttons (like attendance) ═══════ */
   .exam-btn {
-    padding: 0.5rem 1rem;
-    font-size: 0.85rem;
+    padding: 0.38rem 1rem;
+    font-size: 0.82rem;
     font-weight: 600;
     border-radius: 8px;
     border: none;
@@ -128,29 +128,68 @@
     display: inline-block;
     text-align: center;
     text-decoration: none;
+    line-height: 1.4;
   }
   .exam-btn-primary {
     background: var(--exam-primary);
     color: #fff;
   }
-  .exam-btn-primary:hover {
+  .exam-btn-primary:hover,
+  .exam-btn-primary:focus {
     background: var(--exam-primary-dark);
+    color: #fff;
+    text-decoration: none;
   }
   .exam-btn-ghost {
     background: transparent;
     color: var(--exam-text-dark);
     border: 1px solid var(--exam-border);
   }
-  .exam-btn-ghost:hover {
+  .exam-btn-ghost:hover,
+  .exam-btn-ghost:focus {
     background: var(--exam-border);
     color: var(--exam-text-dark);
+    text-decoration: none;
   }
   .exam-btn-success {
     background: var(--exam-success);
     color: #fff;
   }
-  .exam-btn-success:hover {
+  .exam-btn-success:hover,
+  .exam-btn-success:focus {
     background: #249036;
+    color: #fff;
+    text-decoration: none;
+  }
+  .exam-btn-warning {
+    background: var(--exam-warning);
+    color: #212529;
+  }
+  .exam-btn-warning:hover,
+  .exam-btn-warning:focus {
+    background: #e6a700;
+    color: #212529;
+    text-decoration: none;
+  }
+  .exam-btn-info {
+    background: #4299e1;
+    color: #fff;
+  }
+  .exam-btn-info:hover,
+  .exam-btn-info:focus {
+    background: #3182ce;
+    color: #fff;
+    text-decoration: none;
+  }
+  .exam-btn-secondary {
+    background: #6c757d;
+    color: #fff;
+  }
+  .exam-btn-secondary:hover,
+  .exam-btn-secondary:focus {
+    background: #5a6268;
+    color: #fff;
+    text-decoration: none;
   }
 
   /* ═══════ Form controls (like attendance) ═══════ */
@@ -159,7 +198,7 @@
     border: 1px solid var(--exam-input-border);
     color: var(--exam-text-dark);
     border-radius: 6px;
-    padding: 0.5rem 0.75rem;
+    padding: 0.35rem 0.65rem;
     font-size: 0.85rem;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
     width: 100%;
@@ -169,18 +208,29 @@
     box-shadow: 0 0 0 3px rgba(0,136,119,0.12);
     outline: none;
   }
+
+  /* Hide number input spinners */
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type=number] {
+    -moz-appearance: textfield;
+  }
+
   .exam-select {
     background: var(--exam-input-bg);
     border: 1px solid var(--exam-input-border);
     color: var(--exam-text-dark);
     border-radius: 6px;
-    padding: 0.5rem 0.75rem;
+    padding: 0.35rem 0.65rem;
     font-size: 0.85rem;
     width: 100%;
   }
   .exam-input-sm {
-    font-size: 0.75rem;
-    padding: 0.3rem 0.5rem;
+    font-size: 0.78rem;
+    padding: 0.28rem 0.5rem;
   }
 
   /* ═══════ Level / Section header (like attendance level-header) ═══════ */
@@ -245,7 +295,7 @@
 
   /* ═══════ Exam table ═══════ */
   .exam-table thead th {
-    font-size: 0.7rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     font-weight: 600;
@@ -261,6 +311,7 @@
     vertical-align: middle;
     border-bottom: 1px solid var(--exam-border);
     color: var(--exam-text-dark);
+    font-size: 0.85rem;
   }
 
   /* ═══════ Card header override ═══════ */
@@ -297,6 +348,63 @@
 
   /* ═══════ Row kill Tabler card margin inside grids ═══════ */
   .row.g-2 .card, .row.g-3 .card { margin-bottom: 0 !important; }
+
+  /* ═══════ Hide panel-main inline message block on exam pages ═══════ */
+  .page-body > .container-xl > .row.g-4.mb-3.d-print-none { display: none !important; }
+
+  /* ═══════ Toast notifications ═══════ */
+  #exam-toast-container {
+    position: fixed;
+    top: 72px;
+    right: 20px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .exam-toast {
+    pointer-events: all;
+    min-width: 260px;
+    max-width: 360px;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    border-left: 4px solid #2fb344;
+    padding: 10px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    animation: exam-toast-in 0.2s ease;
+    font-size: 0.82rem;
+  }
+  .exam-toast.toast-error   { border-left-color: #d63939; }
+  .exam-toast.toast-warning { border-left-color: #f76707; }
+  .exam-toast.toast-info    { border-left-color: #4299e1; }
+  .exam-toast.toast-success { border-left-color: #2fb344; }
+  .exam-toast-icon { font-size: 1rem; flex-shrink: 0; margin-top: 1px; }
+  .exam-toast-icon.toast-error   { color: #d63939; }
+  .exam-toast-icon.toast-warning { color: #f76707; }
+  .exam-toast-icon.toast-info    { color: #4299e1; }
+  .exam-toast-icon.toast-success { color: #2fb344; }
+  .exam-toast-body { flex: 1; color: #212529; line-height: 1.4; }
+  .exam-toast-close {
+    background: none; border: none; cursor: pointer;
+    color: #adb5bd; font-size: 1rem; padding: 0; line-height: 1;
+    flex-shrink: 0;
+  }
+  .exam-toast-close:hover { color: #495057; }
+  @keyframes exam-toast-in {
+    from { opacity: 0; transform: translateX(20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  .exam-toast-out {
+    animation: exam-toast-out 0.2s ease forwards;
+  }
+  @keyframes exam-toast-out {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(20px); }
+  }
 
   /* ═══════ Sidebar menu (terms list) ═══════ */
   .panel-sidebar { height: 100%; padding-top: 5px; }
@@ -488,6 +596,22 @@
 {% endblock navbar %}
 
 {% block content %}
+<div id="exam-toast-container">
+  {% if messages %}
+    {% for message in messages %}
+    <div class="exam-toast toast-{% if message.tags == 'error' %}error{% elif message.tags == 'warning' %}warning{% elif message.tags == 'info' %}info{% else %}success{% endif %}" role="alert">
+      <span class="exam-toast-icon toast-{% if message.tags == 'error' %}error{% elif message.tags == 'warning' %}warning{% elif message.tags == 'info' %}info{% else %}success{% endif %}">
+        {% if message.tags == 'error' %}<i class="fa-solid fa-circle-exclamation"></i>
+        {% elif message.tags == 'warning' %}<i class="fa-solid fa-triangle-exclamation"></i>
+        {% elif message.tags == 'info' %}<i class="fa-solid fa-circle-info"></i>
+        {% else %}<i class="fa-solid fa-circle-check"></i>{% endif %}
+      </span>
+      <span class="exam-toast-body">{{ message }}</span>
+      <button class="exam-toast-close" onclick="examDismissToast(this.parentElement)" title="Dismiss" style="line-height:1;padding:2px 4px;font-size:1.1rem;">&times;</button>
+    </div>
+    {% endfor %}
+  {% endif %}
+</div>
 <div class="container-fluid px-0">
   <div class="row">
     <div class="col-12">
@@ -497,3 +621,17 @@
   </div>
 </div>
 {% endblock %}
+
+{% block scripts %}
+<script>
+  function examDismissToast(el) {
+    el.classList.add('exam-toast-out');
+    setTimeout(function() { el.remove(); }, 200);
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.exam-toast').forEach(function(toast) {
+      setTimeout(function() { examDismissToast(toast); }, 10000);
+    });
+  });
+</script>
+{% endblock scripts %}

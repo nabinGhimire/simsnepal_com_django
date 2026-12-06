@@ -2,102 +2,112 @@
 {% block title %}Print Grade Ledger{% endblock %}
 
 {% block exam_content %}
-<div class="mb-2 py-2 px-3 bg-white" style="border:1px solid var(--exam-border);border-radius:8px;">
-  <h6 class="m-0" style="font-weight:700;color:var(--exam-text-dark);">Grade Ledger</h6>
-  <span style="font-size:0.75rem;color:var(--exam-text-muted);">Select options to generate and print the grade ledger</span>
-</div>
+<div style="padding:1rem;">
 
-<div class="row justify-content-center">
-  <div class="col-md-9 col-lg-8">
-    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
-      <div class="card-body">
+  <!-- Header -->
+  <div style="margin-bottom:1rem;">
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Print Grade Ledger</h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">Generate and print the grade ledger report</p>
+  </div>
+
+  <div style="max-width:750px;">
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+      <div style="padding:12px 14px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+          <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <i class="fa-solid fa-file-lines" style="color:var(--exam-primary);font-size:0.82rem;"></i>
+          </div>
+          <div>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Grade Ledger Configuration</div>
+            <div style="font-size:0.78rem;color:var(--exam-text-muted);">Select options to generate and print the grade ledger</div>
+          </div>
+        </div>
+        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Configure the parameters below and generate the grade ledger.</p>
         <form action="" method="POST" target="_blank">
           {% csrf_token %}
 
-          <div class="row g-2 mb-3">
-            <div class="col-6">
-              <div style="font-size:0.72rem;color:var(--exam-text-muted);font-weight:600;">School</div>
-              <div style="font-size:0.85rem;font-weight:600;">{{ school.name }}</div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;">
+            <div style="margin-bottom:10px;">
+              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">School</div>
+              <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ school.name }}</div>
             </div>
-            <div class="col-6">
-              <div style="font-size:0.72rem;color:var(--exam-text-muted);font-weight:600;">Location</div>
-              <div style="font-size:0.85rem;font-weight:600;">{{ school.location }}</div>
+            <div style="margin-bottom:10px;">
+              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Location</div>
+              <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ school.location }}</div>
             </div>
           </div>
 
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Year</label>
-              <select name="edusession" id="edusession" class="exam-select"
-                      onchange="filterTerms('edusession','term'); populate2('grade2','section','edusession')">
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Year</label>
+              <select name="edusession" id="edusession" class="form-select" onchange="filterTerms('edusession','term'); populate2('grade2','section','edusession')" style="font-size:0.78rem;">
                 {% for session in edusession %}
                 <option value="{{ session.id }}" {% if session.id == current_session.id %}selected{% endif %}>{{ session.year }}</option>
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Exam Term</label>
-              <select name="term" id="term" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Exam Term</label>
+              <select name="term" id="term" class="form-select" style="font-size:0.78rem;">
                 {% for exam_type in exam_types %}
                 <option value="{{ exam_type.id }}">{{ exam_type.term_name|upper }} {{ exam_type.year }}</option>
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Grade</label>
-              <select name="grade2" id="grade2" class="exam-select"
-                      onchange="populate2(this.id,'section','edusession')">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Grade</label>
+              <select name="grade2" id="grade2" class="form-select" onchange="populate2(this.id,'section','edusession')" style="font-size:0.78rem;">
                 <option value=""></option>
                 {% for grade in grades %}
                 <option value="{{ grade.id }}">{{ grade|upper }}</option>
                 {% endfor %}
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Section</label>
-              <select name="section" id="section" class="exam-select"></select>
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Section</label>
+              <select name="section" id="section" class="form-select" style="font-size:0.78rem;"></select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Grading Type</label>
-              <select name="grading_type" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Grading Type</label>
+              <select name="grading_type" class="form-select" style="font-size:0.78rem;">
                 <option value="0">Legacy</option>
                 <option value="1">Non-Grade System</option>
                 <option value="2">New Grading System</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Ledger Type</label>
-              <select name="printtype" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Ledger Type</label>
+              <select name="printtype" class="form-select" style="font-size:0.78rem;">
                 <option value="1">Grade</option>
                 <option value="2">Marks</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Filter</label>
-              <select name="filter" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Filter</label>
+              <select name="filter" class="form-select" style="font-size:0.78rem;">
                 <option value="0">None</option>
                 <option value="1">Pass Only</option>
                 <option value="2">Fail Only</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Order By</label>
-              <select name="data_order" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Order By</label>
+              <select name="data_order" class="form-select" style="font-size:0.78rem;">
                 <option value="1">Registration Number</option>
                 <option value="2">Roll Number</option>
                 <option value="3">Rank</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Rank By</label>
-              <select name="rank_by" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Rank By</label>
+              <select name="rank_by" class="form-select" style="font-size:0.78rem;">
                 <option value="total">Total</option>
                 <option value="th">Theory Only</option>
               </select>
             </div>
-            <div class="col-md-6">
-              <label class="form-label" style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);">Calculation Type</label>
-              <select name="calculation_type" class="exam-select">
+            <div style="margin-bottom:10px;">
+              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Calculation Type</label>
+              <select name="calculation_type" class="form-select" style="font-size:0.78rem;">
                 <option value="legacy">Legacy (Current Term Only)</option>
                 <option value="weighted">Weighted (Previous Terms)</option>
                 <option value="raw">Raw Marks (No Grading)</option>
@@ -105,11 +115,11 @@
             </div>
           </div>
 
-          <div class="mt-4">
-            <button type="submit" name="submit" value="Submit" class="exam-btn exam-btn-primary px-4">
+          <div style="border-top:1px solid var(--exam-border);padding-top:10px;text-align:right;">
+            <button type="submit" name="submit" value="Submit" class="exam-btn exam-btn-primary" style="font-size:0.82rem;padding:0.38rem 1rem;">
               <i class="fa-solid fa-print me-1"></i> Generate Ledger
             </button>
-            <button type="submit" name="export" value="excel" class="exam-btn exam-btn-success px-4 ms-2">
+            <button type="submit" name="export" value="excel" class="exam-btn exam-btn-success" style="font-size:0.82rem;padding:0.38rem 1rem;margin-left:8px;">
               <i class="fa-solid fa-file-excel me-1"></i> Export Excel
             </button>
           </div>
@@ -117,8 +127,11 @@
       </div>
     </div>
   </div>
-</div>
 
+</div>
+{% endblock %}
+
+{% block scripts %}
 <script>
 var section_list_obj = JSON.parse('{{ section_list|escapejs }}');
 var term_list_obj = JSON.parse('{{ term_list|escapejs }}');
