@@ -16,10 +16,11 @@
   {% endfor %}
   {% endif %}
 
-  <div style="max-width:750px;">
+  <!-- Two-column layout: form left, subject list right -->
+  <div style="display:grid;grid-template-columns:{% if subjects %}1fr 1fr{% else %}1fr{% endif %};gap:1rem;align-items:start;">
 
     <!-- Selection Form -->
-    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:1rem;">
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
       <div style="padding:12px 14px;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
           <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
@@ -30,65 +31,57 @@
             <div style="font-size:0.78rem;color:var(--exam-text-muted);">Choose exam term, grade, and section to load subjects</div>
           </div>
         </div>
-        <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0 0 10px 0;">Configure the parameters below to load subjects for marks entry.</p>
         <form action="" method="POST">
           {% csrf_token %}
 
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:10px;">
-            <div style="margin-bottom:10px;">
-              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">School</div>
-              <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ school.name }}</div>
+            <div>
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">School</div>
+              <div style="font-size:0.88rem;font-weight:600;color:var(--exam-text-dark);">{{ school.name }}</div>
             </div>
-            <div style="margin-bottom:10px;">
-              <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Location</div>
-              <div style="font-size:0.85rem;color:var(--exam-text-dark);">{{ school.location|default:"—" }}</div>
+            <div>
+              <div style="font-size:0.78rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Year</div>
+              <div style="font-size:0.88rem;font-weight:600;color:var(--exam-text-dark);">{{ this_year }}</div>
             </div>
           </div>
 
-          <div style="border-top:1px solid var(--exam-border);padding-top:10px;margin-bottom:10px;">
+          <div style="border-top:1px solid var(--exam-border);padding-top:10px;">
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
-              <div style="margin-bottom:10px;">
-                <div style="font-size:0.85rem;color:var(--exam-text-muted);font-weight:600;margin-bottom:2px;">Year</div>
-                <div style="font-size:0.95rem;font-weight:600;color:var(--exam-text-dark);">{{ this_year }}</div>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Exam Term</label>
+                <select name="term" id="term" class="form-select" style="font-size:0.78rem;">
+                  {% for exam_type in exam_types %}
+                  <option value="{{ exam_type.id }}" {% if term_id == exam_type.id|stringformat:"s" %}selected{% endif %}>{{ exam_type.term_name|upper }}</option>
+                  {% endfor %}
+                </select>
               </div>
-            </div>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
-            <div style="margin-bottom:10px;">
-              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Exam Term</label>
-              <select name="term" id="term" class="form-select" style="font-size:0.78rem;">
-                {% for exam_type in exam_types %}
-                <option value="{{ exam_type.id }}" {% if term_id == exam_type.id|stringformat:"s" %}selected{% endif %}>{{ exam_type.term_name|upper }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div style="margin-bottom:10px;">
-              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Grade</label>
-              <select name="grade" id="grade" class="form-select" onchange="populate(this.id,'section')" style="font-size:0.78rem;">
-                <option value="">— Select Grade —</option>
-                {% for grade in grades %}
-                <option value="{{ grade.id }}" {% if grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade|upper }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div style="margin-bottom:10px;">
-              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Section</label>
-              <select name="section" id="section" class="form-select" style="font-size:0.78rem;">
-                {% if sections_for_grade %}
-                {% for sid, sname in sections_for_grade.items %}
-                    <option value="{{ sid }}" {% if section_id == sid %}selected{% endif %}>{{ sname }}</option>
-                {% endfor %}
-                {% endif %}
-              </select>
-            </div>
-            <div style="margin-bottom:10px;">
-              <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Order By</label>
-              <select name="order" id="order" class="form-select" style="font-size:0.78rem;">
-                <option value="1" {% if order == '1' %}selected{% endif %}>Registration Number</option>
-                <option value="2" {% if order == '2' %}selected{% endif %}>Roll Number</option>
-                <option value="3" {% if order == '3' %}selected{% endif %}>Name</option>
-              </select>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Grade</label>
+                <select name="grade" id="grade" class="form-select" onchange="populate(this.id,'section')" style="font-size:0.78rem;">
+                  <option value="">— Select Grade —</option>
+                  {% for grade in grades %}
+                  <option value="{{ grade.id }}" {% if grade_id == grade.id|stringformat:"s" %}selected{% endif %}>{{ grade|upper }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Section</label>
+                <select name="section" id="section" class="form-select" style="font-size:0.78rem;">
+                  {% if sections_for_grade %}
+                  {% for sid, sname in sections_for_grade.items %}
+                      <option value="{{ sid }}" {% if section_id == sid %}selected{% endif %}>{{ sname }}</option>
+                  {% endfor %}
+                  {% endif %}
+                </select>
+              </div>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:0.78rem;font-weight:600;color:var(--exam-text-muted);display:block;margin-bottom:2px;">Order By</label>
+                <select name="order" id="order" class="form-select" style="font-size:0.78rem;">
+                  <option value="1" {% if order == '1' %}selected{% endif %}>Registration Number</option>
+                  <option value="2" {% if order == '2' %}selected{% endif %}>Roll Number</option>
+                  <option value="3" {% if order == '3' %}selected{% endif %}>Name</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -101,16 +94,18 @@
       </div>
     </div>
 
-    <!-- Subject List -->
+    <!-- Subject List (only rendered after form submit) -->
     {% if subjects %}
-    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:0;">
+    <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;">
       <div style="padding:12px 14px;">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
           <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
             <i class="fa-solid fa-book" style="color:var(--exam-primary);font-size:0.82rem;"></i>
           </div>
           <div>
-            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">Subjects for {{ selected_grade }} - Term {{ term_id }} - Section {{ section_id }}</div>
+            <div style="font-size:0.875rem;font-weight:700;color:var(--exam-text-dark);line-height:1.2;">
+              {{ selected_grade }} &mdash; Section {{ section_id }}
+            </div>
             <div style="font-size:0.78rem;color:var(--exam-text-muted);">Select a subject to enter marks</div>
           </div>
         </div>
@@ -121,21 +116,21 @@
           <input type="hidden" name="section" value="{{ section_id }}">
           <input type="hidden" name="order" value="{{ order }}">
           <div class="table-responsive">
-            <table class="table table-vcenter table-hover" style="font-size:0.85rem;">
+            <table class="table table-vcenter table-hover mb-0" style="font-size:0.85rem;">
               <thead>
-                <tr style="background:var(--exam-bg-light);">
-                  <th style="width:50px;padding:0.5rem;">S.N</th>
-                  <th style="padding:0.5rem;">Subject</th>
-                  <th style="width:140px;padding:0.5rem;">Action</th>
+                <tr>
+                  <th style="width:40px;padding:0.45rem 0.5rem;font-size:0.72rem;">S.N</th>
+                  <th style="padding:0.45rem 0.5rem;font-size:0.72rem;">Subject</th>
+                  <th style="width:130px;padding:0.45rem 0.5rem;font-size:0.72rem;">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {% for subject in subjects %}
                 <tr>
-                  <td class="text-muted" style="padding:0.5rem;">{{ forloop.counter }}</td>
-                  <td style="padding:0.5rem;">{{ subject.subject }}</td>
-                  <td style="padding:0.5rem;">
-                    <button type="submit" name="subject" value="{{ subject.id }}" class="exam-btn exam-btn-primary" style="font-size:0.78rem;padding:0.3rem 0.75rem;">
+                  <td class="text-muted" style="padding:0.4rem 0.5rem;">{{ forloop.counter }}</td>
+                  <td style="padding:0.4rem 0.5rem;">{{ subject.subject }}</td>
+                  <td style="padding:0.4rem 0.5rem;">
+                    <button type="submit" name="subject" value="{{ subject.id }}" class="exam-btn exam-btn-primary" style="font-size:0.75rem;padding:0.28rem 0.65rem;">
                       <i class="fa-solid fa-pen me-1"></i> Enter Marks
                     </button>
                   </td>
@@ -169,7 +164,6 @@ function populate(s1, s2) {
     s2El.appendChild(opt);
   }
 }
-// Trigger populate on page load if grade is already selected
 document.addEventListener('DOMContentLoaded', function() {
   var gradeEl = document.getElementById('grade');
   if (gradeEl && gradeEl.value) {
