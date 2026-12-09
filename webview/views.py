@@ -363,6 +363,96 @@ def parent_result(request):
     return render(request, "webview/parent_result.html", context)
 
 
+def _build_marks_rows(subjects, aggregated_mo, has_ng):
+    """Build the result_rows list used by the marks-ledger templates."""
+    from exam.func import get_grade_point
+    result_rows = []
+    for subject in subjects:
+        sub_id = subject.id
+        agg = aggregated_mo.get(sub_id, {})
+        if not agg:
+            continue
+        th_fm = agg.get('th_fm', 0)
+        pr_fm = agg.get('pr_fm', 0)
+        th_mo = agg.get('th_mo', 0)
+        pr_mo = agg.get('pr_mo', 0)
+        total_subject_mo = th_mo + pr_mo
+        total_subject_fm = th_fm + pr_fm
+
+        if th_fm > 0 and pr_fm > 0:
+            th_percent = (th_mo / th_fm * 100) if th_fm else 0
+            pr_percent = (pr_mo / pr_fm * 100) if pr_fm else 0
+            th_grade, th_symbol, th_point = get_grade_point(th_percent)
+            pr_grade, pr_symbol, pr_point = get_grade_point(pr_percent)
+            total_percent = (total_subject_mo / total_subject_fm * 100) if total_subject_fm else 0
+            total_grade, total_symbol, total_point = get_grade_point(total_percent)
+            failed = th_point < 1.6 or pr_point < 1.6
+        elif th_fm > 0:
+            th_percent = (th_mo / th_fm * 100) if th_fm else 0
+            th_grade, th_symbol, th_point = get_grade_point(th_percent)
+            total_grade, total_symbol, total_point = th_grade, th_symbol, th_point
+            failed = th_point < 1.6
+        elif pr_fm > 0:
+            pr_percent = (pr_mo / pr_fm * 100) if pr_fm else 0
+            pr_grade, pr_symbol, pr_point = get_grade_point(pr_percent)
+            total_grade, total_symbol, total_point = pr_grade, pr_symbol, pr_point
+            failed = pr_point < 1.6
+        else:
+            continue
+
+        result_rows.append({
+            'subject': agg.get('subject', subject.subject),
+            'th_fm': th_fm,
+            'th_mo': round(th_mo, 1),
+            'pr_fm': pr_fm,
+            'pr_mo': round(pr_mo, 1),
+            'total_mo': round(total_subject_mo, 1),
+            'total_fm': total_subject_fm,
+            'final_grade': f"{total_grade}{total_symbol}".strip(),
+            'final_gp': round(total_point, 2),
+            'is_absent': False,
+            'failed': failed,
+        })
+    return result_rows
+
+
+def _base_result_context(
+    student, ss, term, current_session, result_rows,
+    total_mo, total_fm, gpa, gpa_grade, gpa_symbol,
+    has_ng, attendance, terminology, grading_type, ledger_type,
+    calculation_type, assessment_source, term_list, term_acronym,
+):
+    """Shared context dict for the marks-ledger templates."""
+    return {
+        'student': student,
+        'grade': ss.grade,
+        'section': ss.section,
+        'roll_no': ss.roll_no,
+        'term': term,
+        'session': current_session,
+        'result_rows': result_rows,
+        'grand_total_mo': round(total_mo, 1),
+        'grand_total_fm': total_fm,
+        'gpa': gpa,
+        'gpa_grade': f"{gpa_grade}{gpa_symbol}".strip(),
+        'has_ng': has_ng,
+        'overall_percent': round((total_mo / total_fm * 100), 2) if total_fm > 0 else 0,
+        'attendance': attendance,
+        'th_short': terminology.theory_short if terminology else 'TH',
+        'pr_short': terminology.practical_short if terminology else 'PR',
+        'current_session': current_session,
+        'grading_type': grading_type,
+        'ledger_type': ledger_type,
+        'calculation_type': calculation_type,
+        'assessment_source': assessment_source,
+        'result_type_label': 'New Grading System' if grading_type == 2 else ('Non-Graded' if grading_type == 1 else 'Legacy'),
+        'ledger_type_label': 'Grade Ledger' if ledger_type == 2 else 'Marks Ledger',
+        'term_list': term_list,
+        'term_acronym': term_acronym,
+        'is_weighted': calculation_type == 'weighted' and len(term_list) > 1,
+    }
+
+
 def parent_result_detail(request):
     from django.shortcuts import get_object_or_404
     from django.db.models import Q
@@ -480,91 +570,205 @@ def parent_result_detail(request):
     calculation_type = grade_config.calculation_type if grade_config else 'legacy'
     assessment_source = grade_config.assessment_source if grade_config else 'exam'
 
-    if grading_type == 2:
-        from exam.func import calculate_student_result
-        from panel.func import get_grade_point_from_point
-
-        result = calculate_student_result(
-            student.school,
-            current_session,
-            ss.grade,
-            term,
-            ss,
-            {
-                'grading_type': grading_type,
-                'ledger_type': ledger_type,
-                'calculation_type': calculation_type,
-                'assessment_source': assessment_source,
-            },
-        )
-        marks_by_subject = {
-            mark.subject_id: mark
-            for mark in MarkObtained.objects.filter(
-                student=student,
-                session=current_session,
+    # Check for multi-term weighted calculation (like admin panel summary)
+    from exam.models import ResultManagement
+    term_calc_data = {}
+    term_list = []
+    term_acronym = {}
+    
+    if calculation_type == 'weighted':
+        try:
+            term_calc = ResultManagement.objects.get(
                 school=student.school,
-                grade=ss.grade,
-                term=term,
+                year=current_session,
+                school_term=term
             )
-        }
+            import json as _json
+            term_calc_data = _json.loads(term_calc.term_calculation)
+            
+            # Build term list from calculation (terms with weight > 0)
+            for key, value in term_calc_data.items():
+                if int(value) > 0:
+                    try:
+                        t = SchoolTerm.objects.get(id=key)
+                        term_acronym[int(key)] = t.name_in_short or t.term_name[:3]
+                        term_list.append(int(key))
+                    except SchoolTerm.DoesNotExist:
+                        continue
+        except (ResultManagement.DoesNotExist, _json.JSONDecodeError):
+            term_calc_data = {}
+            term_list = [term.id]
+            term_acronym[term.id] = term.name_in_short or term.term_name[:3]
+    else:
+        term_list = [term.id]
+        term_acronym[term.id] = term.name_in_short or term.term_name[:3]
 
-        result_rows = []
-        has_ng = result['fail_count'] > 0
-        for subject in result['subjects']:
-            subject_result = result['mo_dict'][subject.id]
-            mark = marks_by_subject.get(subject.id)
-            is_absent = bool(mark and mark.is_absent)
-            failed = bool(
-                is_absent
-                or subject_result.get('th_fail')
-                or subject_result.get('pr_fail')
+    # Calculate results for all terms in the calculation
+    from exam.func import calculate_student_result
+    from panel.func import get_grade_point_from_point
+    from sms.models import Subject
+
+    subjects = Subject.objects.filter(
+        branch=student.school,
+        session=current_session,
+        grade=ss.grade,
+        status=True
+    ).order_by('id')
+
+    calc_config = {
+        'grading_type': grading_type,
+        'ledger_type': ledger_type,
+        'calculation_type': calculation_type,
+        'assessment_source': assessment_source,
+    }
+
+    # Run calculate_student_result for every term and cache results.
+    # This single loop serves both the marks path and the grade-ledger path.
+    per_term_results = {}
+    total_mo = 0
+    total_fm = 0
+    cgpa_sum = 0
+    cgpa_count = 0
+    has_ng = False
+    any_fail = False
+
+    for t_id in term_list:
+        try:
+            t = SchoolTerm.objects.get(id=t_id)
+            result = calculate_student_result(
+                student.school,
+                current_session,
+                ss.grade,
+                t,
+                ss,
+                calc_config,
             )
-            has_ng = has_ng or is_absent
-            total_grade = subject_result.get('total_grade', '-')
-            total_symbol = subject_result.get('total_symbol', '')
-            result_rows.append({
+            per_term_results[t_id] = result
+            total_mo += result['total_mo']
+            total_fm += result['total_fm']
+            if result['cgpa'] > 0:
+                cgpa_sum += result['cgpa']
+                cgpa_count += 1
+            if result['fail_count'] > 0:
+                any_fail = True
+                has_ng = True
+        except SchoolTerm.DoesNotExist:
+            continue
+
+    # Overall GPA
+    gpa = 0 if has_ng or any_fail else round(cgpa_sum / cgpa_count, 2) if cgpa_count > 0 else 0
+    gpa_grade, gpa_symbol = get_grade_point_from_point(float(gpa)) if gpa > 0 else ('NG', ' ')
+
+    terminology = SchoolTerminology.objects.filter(school=student.school).first()
+
+    attendance = Attendance.objects.filter(
+        reg_no=student,
+        grade=ss.grade,
+        session=current_session,
+        term=term,
+    ).first()
+
+    # ------------------------------------------------------------------ #
+    # Route: Non-Graded system (grading_type == 1)                        #
+    # ------------------------------------------------------------------ #
+    if grading_type == 1:
+        # Build marks rows for the NG template (same logic as before)
+        aggregated_mo = {}
+        for t_id, result in per_term_results.items():
+            for subject in result['subjects']:
+                sub_id = subject.id
+                sr = result['mo_dict'][sub_id]
+                if sub_id not in aggregated_mo:
+                    aggregated_mo[sub_id] = {
+                        'th_mo': 0, 'pr_mo': 0,
+                        'th_fm': 0, 'pr_fm': 0,
+                        'subject': subject.subject,
+                    }
+                aggregated_mo[sub_id]['th_mo'] += sr.get('th_mo', 0)
+                aggregated_mo[sub_id]['pr_mo'] += sr.get('pr_mo', 0)
+                aggregated_mo[sub_id]['th_fm'] = sr.get('th_fm', 0)
+                aggregated_mo[sub_id]['pr_fm'] = sr.get('pr_fm', 0)
+
+        result_rows = _build_marks_rows(subjects, aggregated_mo, has_ng)
+        context = _base_result_context(
+            student, ss, term, current_session, result_rows,
+            total_mo, total_fm, gpa, gpa_grade, gpa_symbol,
+            has_ng, attendance, terminology, grading_type, ledger_type,
+            calculation_type, assessment_source, term_list, term_acronym,
+        )
+        return render(request, "webview/parent_result_detail_ng.html", context)
+
+    # ------------------------------------------------------------------ #
+    # Route: New Grading System + Grade Ledger (grading_type=2, ledger=2) #
+    # ------------------------------------------------------------------ #
+    if grading_type == 2 and ledger_type == 2:
+        # Use the final term in term_list for aggregate grade (weighted total)
+        final_t_id = term_list[-1] if term_list else None
+
+        grade_rows = []
+        for subject in subjects:
+            sub_id = subject.id
+
+            terms_data = []
+            row_failed = False
+            has_any_mark = False
+
+            for t_id in term_list:
+                result = per_term_results.get(t_id, {})
+                mo = result.get('mo_dict', {}).get(sub_id, {}) if result else {}
+                th_g = str(mo.get('th_grade', '-')).strip() + str(mo.get('th_symbol', '')).strip()
+                pr_g = str(mo.get('pr_grade', '-')).strip() + str(mo.get('pr_symbol', '')).strip()
+                th_fail = mo.get('th_fail', False)
+                pr_fail = mo.get('pr_fail', False)
+                has_th = bool(mo.get('th_fm', 0))
+                has_pr = bool(mo.get('pr_fm', 0))
+                if has_th or has_pr:
+                    has_any_mark = True
+                if th_fail or pr_fail:
+                    row_failed = True
+                terms_data.append({
+                    'term_id': t_id,
+                    'th': th_g if has_th else '—',
+                    'pr': pr_g if has_pr else '—',
+                    'th_fail': th_fail,
+                    'pr_fail': pr_fail,
+                    'has_th': has_th,
+                    'has_pr': has_pr,
+                })
+
+            if not has_any_mark:
+                continue
+
+            # Aggregate grade from the final term's total_grade
+            agg_mo = {}
+            if final_t_id and final_t_id in per_term_results:
+                agg_mo = per_term_results[final_t_id].get('mo_dict', {}).get(sub_id, {})
+            agg_grade = str(agg_mo.get('total_grade', '-')).strip() + str(agg_mo.get('total_symbol', '')).strip()
+            agg_gp = agg_mo.get('total_point', 0)
+
+            grade_rows.append({
                 'subject': subject.subject,
-                'th_fm': subject_result.get('th_fm', 0),
-                'th_mo': subject_result.get('th_mo', 0),
-                'pr_fm': subject_result.get('pr_fm', 0),
-                'pr_mo': subject_result.get('pr_mo', 0),
-                'total_mo': subject_result.get(
-                    '_subject_mo',
-                    subject_result.get('th_mo', 0) + subject_result.get('pr_mo', 0),
-                ),
-                'total_fm': subject_result.get(
-                    '_subject_fm',
-                    subject_result.get('th_fm', 0) + subject_result.get('pr_fm', 0),
-                ),
-                'final_grade': 'Abs' if is_absent else f"{total_grade}{total_symbol}".strip(),
-                'final_gp': 0 if is_absent else subject_result.get('total_point', 0),
-                'is_absent': is_absent,
-                'failed': failed,
+                'terms': terms_data,
+                'agg_grade': agg_grade,
+                'agg_gp': round(float(agg_gp), 2) if agg_gp else 0,
+                'failed': row_failed,
             })
 
-        gpa = 0 if has_ng else result['cgpa']
-        gpa_grade, gpa_symbol = get_grade_point_from_point(float(gpa)) if gpa > 0 else ('NG', ' ')
-        terminology = SchoolTerminology.objects.filter(school=student.school).first()
-        attendance = Attendance.objects.filter(
-            reg_no=student,
-            grade=ss.grade,
-            session=current_session,
-            term=term,
-        ).first()
-        context = {
+        grade_context = {
             'student': student,
             'grade': ss.grade,
             'section': ss.section,
             'roll_no': ss.roll_no,
             'term': term,
             'session': current_session,
-            'result_rows': result_rows,
-            'grand_total_mo': result['total_mo'],
-            'grand_total_fm': result['total_fm'],
+            'grade_rows': grade_rows,
+            'term_list': term_list,
+            'term_acronym': term_acronym,
+            # Ordered list of (t_id, acronym) for template iteration
+            'term_acronym_items': [(t_id, term_acronym[t_id]) for t_id in term_list],
             'gpa': gpa,
             'gpa_grade': f"{gpa_grade}{gpa_symbol}".strip(),
             'has_ng': has_ng,
-            'overall_percent': result['percentage'],
             'attendance': attendance,
             'th_short': terminology.theory_short if terminology else 'TH',
             'pr_short': terminology.practical_short if terminology else 'PR',
@@ -572,290 +776,38 @@ def parent_result_detail(request):
             'grading_type': grading_type,
             'ledger_type': ledger_type,
             'calculation_type': calculation_type,
-            'assessment_source': assessment_source,
-            'result_type_label': 'New Grading System',
-            'ledger_type_label': 'Grade Ledger' if ledger_type == 2 else 'Marks Ledger',
+            'is_weighted': calculation_type == 'weighted' and len(term_list) > 1,
         }
-        return render(request, "webview/parent_result_detail.html", context)
-    
-    # Get marks obtained
-    marks = MarkObtained.objects.filter(
-        student=student,
-        session=current_session,
-        school=student.school,
-        grade=ss.grade,
-        term=term
-    ).select_related('subject')
-    
-    # Get full marks configuration
-    full_marks_qs = GradeFullMarks.objects.filter(
-        session=current_session,
-        school=student.school,
-        grade=ss.grade,
-        term=term
+        return render(request, "webview/parent_result_detail_grade.html", grade_context)
+
+    # ------------------------------------------------------------------ #
+    # Route: Legacy / Marks Ledger (default)                              #
+    # ------------------------------------------------------------------ #
+    aggregated_mo = {}
+    for t_id, result in per_term_results.items():
+        for subject in result['subjects']:
+            sub_id = subject.id
+            sr = result['mo_dict'][sub_id]
+            if sub_id not in aggregated_mo:
+                aggregated_mo[sub_id] = {
+                    'th_mo': 0, 'pr_mo': 0,
+                    'th_fm': 0, 'pr_fm': 0,
+                    'subject': subject.subject,
+                }
+            aggregated_mo[sub_id]['th_mo'] += sr.get('th_mo', 0)
+            aggregated_mo[sub_id]['pr_mo'] += sr.get('pr_mo', 0)
+            aggregated_mo[sub_id]['th_fm'] = sr.get('th_fm', 0)
+            aggregated_mo[sub_id]['pr_fm'] = sr.get('pr_fm', 0)
+
+    result_rows = _build_marks_rows(subjects, aggregated_mo, has_ng)
+
+    context = _base_result_context(
+        student, ss, term, current_session, result_rows,
+        total_mo, total_fm, gpa, gpa_grade, gpa_symbol,
+        has_ng, attendance, terminology, grading_type, ledger_type,
+        calculation_type, assessment_source, term_list, term_acronym,
     )
-    full_marks_map = {fm.subject_id: fm for fm in full_marks_qs}
-    
-    # Get school terminology early
-    terminology = None
-    try:
-        terminology = SchoolTerminology.objects.get(school=student.school)
-    except SchoolTerminology.DoesNotExist:
-        pass
-    
-    # Build result rows with Non-Graded calculation (same as panel)
-    result_rows = []
-    grand_total_mo = 0
-    grand_total_fm = 0
-    total_gp_points = 0
-    subject_count = 0
-    has_ng = False
-    failed_subjects = 0
-    absent_subjects = 0
-    
-    for mark in marks:
-        fm = full_marks_map.get(mark.subject_id)
-        th_fm = fm.th_fm if fm else 0
-        pr_fm = fm.pr_fm if fm else 0
-        th_pm = fm.th_pm if fm else 0
-        pr_pm = fm.pr_pm if fm else 0
-        total_fm = th_fm + pr_fm
-        
-        if mark.is_absent:
-            # Theory row for absent
-            th_row = {
-                'subject': mark.subject.subject,
-                'component': 'TH',
-                'th_short': terminology.theory_short if terminology else 'TH',
-                'pr_short': terminology.practical_short if terminology else 'IN',
-                'th_fm': th_fm, 'pr_fm': 0,
-                'th_mo': '-', 'pr_mo': '-',
-                'total_mo': 0, 'total_fm': th_fm,
-                'th_grade': '-', 'pr_grade': '-',
-                'final_grade': 'Abs', 'final_gp': 0,
-                'is_absent': True, 'failed': True,
-                'percent': 0,
-            }
-            result_rows.append(th_row)
-            
-            # Practical row for absent (if practical exists)
-            if pr_fm > 0:
-                pr_row = {
-                    'subject': mark.subject.subject,
-                    'component': 'PR',
-                    'th_short': terminology.theory_short if terminology else 'TH',
-                    'pr_short': terminology.practical_short if terminology else 'IN',
-                    'th_fm': 0, 'pr_fm': pr_fm,
-                    'th_mo': '-', 'pr_mo': '-',
-                    'total_mo': 0, 'total_fm': pr_fm,
-                    'th_grade': '-', 'pr_grade': '-',
-                    'final_grade': 'Abs', 'final_gp': 0,
-                    'is_absent': True, 'failed': True,
-                    'percent': 0,
-                }
-                result_rows.append(pr_row)
-                
-                has_ng = True
-                absent_subjects += 1  # Count at subject level (once per subject)
-        else:
-            total_mo = mark.th_mo + mark.pr_mo
-            
-            # Non-Graded calculation: use GradeAndGpaNonGradeTheory/Practical (same as panel)
-            from panel.func import GradeAndGpaNonGradeTheory, GradeAndGpaNonGradePractical
-            
-            # Calculate pass marks like panel: use GradeFullMarks.pm or default to 35%/40%
-            th_pm_calc = th_pm if th_pm > 0 else int(th_fm * 0.35) if th_fm > 0 else 0
-            pr_pm_calc = pr_pm if pr_pm > 0 else int(pr_fm * 0.40) if pr_fm > 0 else 0
-            
-            # Theory calculation
-            th_grade = th_symbol = th_point = ''
-            th_failed = False
-            if th_fm > 0:
-                th_obj = GradeAndGpaNonGradeTheory(th_fm, mark.th_mo, th_pm_calc)
-                th_grade = th_obj.th_grade
-                th_symbol = th_obj.th_symbol
-                th_point = th_obj.th_point
-                th_failed = th_obj.fail > 0
-            else:
-                th_grade = th_symbol = '-'
-                th_point = 0
-            
-            # Practical calculation
-            pr_grade = pr_symbol = pr_point = ''
-            pr_failed = False
-            if pr_fm > 0:
-                pr_obj = GradeAndGpaNonGradePractical(pr_fm, mark.pr_mo, pr_pm_calc)
-                pr_grade = pr_obj.pr_grade
-                pr_symbol = pr_obj.pr_symbol
-                pr_point = pr_obj.pr_point
-                pr_failed = pr_obj.fail > 0
-            else:
-                pr_grade = pr_symbol = '-'
-                pr_point = 0
-            
-            subject_failed = th_failed or pr_failed
-            is_absent = False
-            
-            # Theory row
-            if th_failed:
-                final_grade_display = 'NG'
-                final_gp = 0
-            elif th_fm > 0:
-                th_percent = get_percentage(mark.th_mo, th_fm)
-                th_grade_letter, th_symbol_final, th_point_final = get_grade_point(th_percent)
-                final_grade_display = f"{th_grade_letter}{th_symbol_final}".strip()
-                final_gp = th_point_final
-            else:
-                final_grade_display = '-'
-                final_gp = 0
-                
-            th_row = {
-                'subject': mark.subject.subject,
-                'component': 'TH',
-                'th_short': terminology.theory_short if terminology else 'TH',
-                'pr_short': terminology.practical_short if terminology else 'IN',
-                'th_fm': th_fm, 'pr_fm': 0,
-                'th_mo': mark.th_mo, 'pr_mo': 0,
-                'total_mo': mark.th_mo, 'total_fm': th_fm,
-                'th_grade': f"{th_grade}{th_symbol}".strip() if th_fm > 0 else '-',
-                'pr_grade': '-',
-                'final_grade': final_grade_display,
-                'final_gp': final_gp if not th_failed else 0,
-                'is_absent': False,
-                'failed': th_failed,
-                'percent': round(get_percentage(mark.th_mo, th_fm), 2) if th_fm > 0 else 0,
-            }
-            result_rows.append(th_row)
-            
-            if th_failed:
-                has_ng = True
-                failed_subjects += 1
-            else:
-                total_gp_points += th_point if th_fm > 0 else 0
-                if th_fm > 0:
-                    subject_count += 1
-                    
-            # Practical row (if practical exists)
-            if pr_fm > 0:
-                if pr_failed:
-                    final_grade_display = 'NG'
-                    final_gp = 0
-                else:
-                    pr_percent = get_percentage(mark.pr_mo, pr_fm)
-                    pr_grade_letter, pr_symbol_final, pr_point_final = get_grade_point(pr_percent)
-                    final_grade_display = f"{pr_grade_letter}{pr_symbol_final}".strip()
-                    final_gp = pr_point_final
-                    
-                pr_row = {
-                    'subject': mark.subject.subject,
-                    'component': 'PR',
-                    'th_short': terminology.theory_short if terminology else 'TH',
-                    'pr_short': terminology.practical_short if terminology else 'PR',
-                    'th_fm': 0, 'pr_fm': pr_fm,
-                    'th_mo': 0, 'pr_mo': mark.pr_mo,
-                    'total_mo': mark.pr_mo, 'total_fm': pr_fm,
-                    'th_grade': '-',
-                    'pr_grade': f"{pr_grade}{pr_symbol}".strip() if pr_fm > 0 else '-',
-                    'final_grade': final_grade_display,
-                    'final_gp': final_gp if not pr_failed else 0,
-                    'is_absent': False,
-                    'failed': pr_failed,
-                    'percent': round(get_percentage(mark.pr_mo, pr_fm), 2) if pr_fm > 0 else 0,
-                }
-                result_rows.append(pr_row)
-                
-                if pr_failed:
-                    has_ng = True
-                    failed_subjects += 1
-                else:
-                    total_gp_points += pr_point
-                    if pr_fm > 0:
-                        subject_count += 1
-                        
-            if not subject_failed and (th_fm > 0 or pr_fm > 0):
-                grand_total_mo += total_mo
-                grand_total_fm += total_fm
-                    
-    # Add serial numbers and group by subject for rowspan display
-    subject_groups = {}
-    for row in result_rows:
-        subject_name = row['subject']
-        if subject_name not in subject_groups:
-            subject_groups[subject_name] = []
-        subject_groups[subject_name].append(row)
-    
-    # Create grouped result rows with rowspan info
-    grouped_rows = []
-    sn = 0
-    for subject_name, rows in subject_groups.items():
-        sn += 1
-        has_pr = any(r['component'] == 'PR' for r in rows)
-        for row in rows:
-            row['sn'] = sn
-            row['rowspan'] = 2 if has_pr else 1
-            row['is_first_row'] = row['component'] == 'TH'
-        grouped_rows.extend(rows)
-    
-    result_rows = grouped_rows
-    
-    # Calculate GPA - if any subject failed or absent, GPA should be 0.0
-    if has_ng:
-        gpa = '0.0'
-    else:
-        gpa = round(total_gp_points / subject_count, 2) if subject_count > 0 else '0.0'
-    
-    # Count NG subjects for display
-    ng_count = failed_subjects
-    absent_count = absent_subjects
-    
-    # Calculate overall percent
-    overall_percent = round(get_percentage(grand_total_mo, grand_total_fm), 2) if grand_total_fm > 0 else 0
-    
-    # Get attendance if available
-    attendance = None
-    try:
-        attendance = Attendance.objects.get(
-            reg_no=student, grade=ss.grade,
-            session=current_session, term=term
-        )
-    except (Attendance.DoesNotExist, Attendance.MultipleObjectsReturned):
-        pass
-    
-    # Calculate GPA grade
-    from panel.func import get_grade_point_from_point
-    gpa_float = float(gpa) if isinstance(gpa, str) else gpa
-    gpa_grade, gpa_symbol = get_grade_point_from_point(gpa_float) if gpa_float > 0 else ('NG', ' ')
-    gpa_grade_display = f"{gpa_grade}{gpa_symbol}".strip()
-    
-    context = {
-        'student': student,
-        'grade': ss.grade,
-        'section': ss.section,
-        'roll_no': ss.roll_no,
-        'term': term,
-        'session': current_session,
-        'result_rows': result_rows,
-        'grand_total_mo': grand_total_mo,
-        'grand_total_fm': grand_total_fm,
-        'gpa': gpa,
-        'gpa_grade': gpa_grade_display,
-        'has_ng': has_ng,
-        'ng_count': ng_count,
-        'overall_percent': overall_percent,
-        'attendance': attendance,
-        'th_label': terminology.theory_long if terminology else 'Theory',
-        'pr_label': terminology.practical_long if terminology else 'Practical',
-        'th_short': terminology.theory_short if terminology else 'TH',
-        'pr_short': terminology.practical_short if terminology else 'PR',
-        'current_session': current_session,
-        'grading_type': grading_type,
-        'ledger_type': ledger_type,
-        'calculation_type': calculation_type,
-        'assessment_source': assessment_source,
-    }
-    
-    # Always use Non-Graded template for parents (simplified view with attendance)
-    return render(request, "webview/parent_result_detail_ng.html", context)
+    return render(request, "webview/parent_result_detail.html", context)
 
 
 @csrf_exempt

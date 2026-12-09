@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{{ student.name }} - {{ term.term_name }} Result</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta17/dist/css/tabler.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.36.0/tabler-icons.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f4f7f6;
+      color: #2c3e50;
+      margin: 0;
+      padding-bottom: 30px;
+    }
+
+    /* Header */
+    .header-bar {
+      background: linear-gradient(135deg, #008877, #00a890);
+      color: white;
+      padding: 16px;
+      border-bottom-left-radius: 20px;
+      border-bottom-right-radius: 20px;
+      box-shadow: 0 4px 15px rgba(0,136,119,0.15);
+    }
+    .header-bar .back-link {
+      color: rgba(255,255,255,0.8);
+      text-decoration: none;
+      font-size: 0.85rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+    .header-bar .back-link:hover { color: white; }
+
+    /* Student Info Card */
+    .info-card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      margin: 16px;
+      overflow: hidden;
+    }
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .info-item {
+      padding: 10px 16px;
+      border-bottom: 1px solid #f0f5f4;
+    }
+    .info-item:nth-child(odd) { border-right: 1px solid #f0f5f4; }
+    .info-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #999;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+    .info-value {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #2c3e50;
+    }
+
+    /* GPA Summary Card */
+    .gpa-card {
+      background: #f8faf9;
+      border-radius: 14px;
+      margin: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      border: 1px solid #e8eeec;
+    }
+    .gpa-item { flex: 1; }
+    .gpa-item + .gpa-item { border-left: 1px solid #d8e8e5; }
+    .gpa-number {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #2c3e50;
+      line-height: 1.1;
+    }
+    .gpa-number.grade-val { color: #008877; }
+    .gpa-label {
+      font-size: 0.65rem;
+      color: #999;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-top: 3px;
+    }
+
+    /* Result Card */
+    .result-card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      margin: 16px;
+      overflow: hidden;
+    }
+    .result-card-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid #eef3f2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .result-card-header h4 {
+      margin: 0;
+      font-weight: 700;
+      color: #008877;
+      font-size: 1rem;
+    }
+
+    /* Scroll hint */
+    .scroll-hint {
+      display: none;
+      text-align: center;
+      padding: 6px;
+      font-size: 0.72rem;
+      color: #bbb;
+    }
+    @media (max-width: 520px) { .scroll-hint { display: block; } }
+
+    /* Grade table */
+    .result-table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .result-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+      min-width: 420px;
+    }
+    .result-table thead th {
+      background-color: #f8faf9;
+      padding: 8px 6px;
+      text-align: center;
+      font-weight: 700;
+      color: #555;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      border-bottom: 2px solid #e8eeec;
+      white-space: nowrap;
+    }
+    .result-table thead th.subject-col {
+      text-align: left;
+      padding-left: 16px;
+      min-width: 120px;
+    }
+    .result-table thead th.term-group {
+      border-left: 2px solid #e8eeec;
+      border-bottom: 1px solid #e8eeec;
+    }
+    .result-table thead th.agg-group {
+      border-left: 2px solid #008877;
+      border-bottom: 1px solid #e8eeec;
+      color: #008877;
+    }
+    .result-table tbody td {
+      padding: 9px 6px;
+      text-align: center;
+      border-bottom: 1px solid #f0f5f4;
+      color: #333;
+    }
+    .result-table tbody td.subject-col {
+      text-align: left;
+      padding-left: 16px;
+      font-weight: 600;
+      color: #2c3e50;
+    }
+    .result-table tbody td.term-group {
+      border-left: 2px solid #e8eeec;
+    }
+    .result-table tbody td.agg-group {
+      border-left: 2px solid #008877;
+      font-weight: 700;
+    }
+    .result-table tbody tr:last-child td { border-bottom: none; }
+    .result-table tbody tr.failed-row td.agg-group { color: #e74c3c; }
+
+    /* Grade badges */
+    .grade-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+    .grade-pass  { background: #e6f7f4; color: #008877; }
+    .grade-fail  { background: #fdecea; color: #e74c3c; }
+    .grade-dash  { color: #ccc; }
+
+    /* Grading scale */
+    .scale-card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      margin: 16px;
+      overflow: hidden;
+    }
+    .scale-card-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid #eef3f2;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: #555;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .scale-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    .scale-table td, .scale-table th {
+      padding: 6px 10px;
+      text-align: center;
+      border-bottom: 1px solid #f0f5f4;
+    }
+    .scale-table th { background: #f8faf9; font-weight: 700; color: #555; }
+    .scale-table tr:last-child td { border-bottom: none; }
+
+    /* Attendance */
+    .attendance-card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+      margin: 16px;
+      overflow: hidden;
+    }
+    .attendance-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      text-align: center;
+    }
+    .attendance-item { padding: 12px 6px; }
+    .attendance-item + .attendance-item { border-left: 1px solid #f0f5f4; }
+    .attendance-number { font-size: 1.1rem; font-weight: 700; color: #2c3e50; }
+    .attendance-label { font-size: 0.62rem; color: #999; text-transform: uppercase; letter-spacing: 0.3px; margin-top: 2px; }
+
+    /* Disclaimer */
+    .disclaimer-footer {
+      text-align: center;
+      padding: 20px 16px;
+      margin: 8px 16px 0;
+      color: #999;
+      font-size: 0.76rem;
+      line-height: 1.6;
+      border-top: 1px solid #e8eeec;
+    }
+    .disclaimer-footer i { color: #ccc; font-size: 1rem; display: block; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header-bar">
+    <a href="javascript:history.back()" class="back-link">
+      <i class="ti ti-arrow-left"></i> Back to Results
+    </a>
+    <div class="d-flex align-items-center gap-2">
+      <div class="avatar avatar-md rounded-circle" style="background-color: rgba(255,255,255,0.2);">
+        {% with avatar=student.get_avatar current_session=current_session %}
+          {% if avatar and avatar.url %}
+            <img src="{{ avatar.url }}" alt="{{ student.name }}" class="rounded-circle" style="width:60px;height:60px;object-fit:cover;">
+          {% else %}
+            <span class="text-white fw-bold" style="font-size:1.4rem;">{{ student.name|slice:":2" }}</span>
+          {% endif %}
+        {% endwith %}
+      </div>
+      <div>
+        <h4 class="mb-0 fw-bold">{{ student.name }}</h4>
+        <small class="opacity-75">{{ term.term_name }} &mdash; New Grading System</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Student Info -->
+  <div class="info-card">
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">Student Name</div>
+        <div class="info-value">{{ student.name }}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">School</div>
+        <div class="info-value">{{ student.school.name }}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Grade</div>
+        <div class="info-value">{{ grade }}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Section</div>
+        <div class="info-value">{{ section }}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Roll No</div>
+        <div class="info-value">{{ roll_no }}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">Session</div>
+        <div class="info-value">{{ session }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GPA Summary — grade mode: GPA | Grade | Attendance -->
+  <div class="gpa-card">
+    <div class="gpa-item">
+      <div class="gpa-number">{{ gpa }}</div>
+      <div class="gpa-label">GPA</div>
+    </div>
+    <div class="gpa-item">
+      <div class="gpa-number grade-val">{% if has_ng %}NG{% else %}{{ gpa_grade }}{% endif %}</div>
+      <div class="gpa-label">Overall Grade</div>
+    </div>
+    <div class="gpa-item">
+      <div class="gpa-number">{{ attendance.no_of_present_days|default:"0" }}/{{ attendance.no_of_school_days|default:"0" }}</div>
+      <div class="gpa-label">Attendance</div>
+    </div>
+  </div>
+
+  <!-- Grade Table -->
+  <div class="result-card">
+    <div class="result-card-header">
+      <h4><i class="ti ti-report-analytics me-1"></i> {{ term.term_name }}</h4>
+    </div>
+    <div class="scroll-hint">
+      <i class="ti ti-arrows-horizontal"></i> Swipe to see full table
+    </div>
+    <div class="result-table-wrap">
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th class="subject-col" rowspan="2">Subject</th>
+            {% for t_id, t_acr in term_acronym_items %}
+            <th class="term-group" colspan="2">{{ t_acr }}</th>
+            {% endfor %}
+            <th class="agg-group" colspan="2">Aggregate</th>
+          </tr>
+          <tr>
+            {% for t_id, t_acr in term_acronym_items %}
+            <th class="term-group">{{ th_short }}</th>
+            <th>{{ pr_short }}</th>
+            {% endfor %}
+            <th class="agg-group">Grade</th>
+            <th>GP</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in grade_rows %}
+          <tr class="{% if row.failed %}failed-row{% endif %}">
+            <td class="subject-col">{{ row.subject }}</td>
+            {% for t in row.terms %}
+            <td class="term-group">
+              {% if t.th == '—' %}
+                <span class="grade-dash">—</span>
+              {% elif t.th_fail %}
+                <span class="grade-badge grade-fail">{{ t.th }}</span>
+              {% else %}
+                <span class="grade-badge grade-pass">{{ t.th }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if t.pr == '—' %}
+                <span class="grade-dash">—</span>
+              {% elif t.pr_fail %}
+                <span class="grade-badge grade-fail">{{ t.pr }}</span>
+              {% else %}
+                <span class="grade-badge grade-pass">{{ t.pr }}</span>
+              {% endif %}
+            </td>
+            {% endfor %}
+            <td class="agg-group">
+              {% if row.failed %}
+                <span class="grade-badge grade-fail">{{ row.agg_grade }}</span>
+              {% else %}
+                <span class="grade-badge grade-pass">{{ row.agg_grade }}</span>
+              {% endif %}
+            </td>
+            <td>{{ row.agg_gp }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="20" style="text-align:center;color:#999;padding:20px;">No result data available.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Attendance -->
+  {% if attendance %}
+  <div class="attendance-card">
+    <div class="result-card-header" style="padding:10px 16px;border-bottom:1px solid #eef3f2;">
+      <h4 style="margin:0;font-weight:700;color:#008877;font-size:0.95rem;">
+        <i class="ti ti-calendar-stats me-1"></i> Attendance
+      </h4>
+    </div>
+    <div class="attendance-grid">
+      <div class="attendance-item">
+        <div class="attendance-number">{{ attendance.no_of_school_days|default:"0" }}</div>
+        <div class="attendance-label">School Days</div>
+      </div>
+      <div class="attendance-item">
+        <div class="attendance-number" style="color:#008877;">{{ attendance.no_of_present_days|default:"0" }}</div>
+        <div class="attendance-label">Present</div>
+      </div>
+      <div class="attendance-item">
+        <div class="attendance-number" style="color:#e74c3c;">{{ attendance.no_of_absent_days|default:"0" }}</div>
+        <div class="attendance-label">Absent</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Grading Scale -->
+  <div class="scale-card">
+    <div class="scale-card-header">Grading System</div>
+    <table class="scale-table">
+      <tr>
+        <th>Interval %</th><th>Grade</th><th>GPA</th>
+        <th>Interval %</th><th>Grade</th><th>GPA</th>
+      </tr>
+      <tr><td>90–100</td><td>A⁺</td><td>4.0</td><td>50–60</td><td>C+</td><td>2.4</td></tr>
+      <tr><td>80–90</td><td>A</td><td>3.6</td><td>40–50</td><td>C</td><td>2.0</td></tr>
+      <tr><td>70–80</td><td>B⁺</td><td>3.2</td><td>35–40</td><td>D</td><td>1.6</td></tr>
+      <tr><td>60–70</td><td>B</td><td>2.8</td><td>0–35</td><td>NG</td><td>0</td></tr>
+    </table>
+  </div>
+
+  <!-- Disclaimer -->
+  <div class="disclaimer-footer">
+    <i class="ti ti-info-circle"></i>
+    This is a preview result. For the official detailed result, please contact the school or visit in person.
+  </div>
+
+</body>
+</html>
