@@ -29,6 +29,7 @@ sso.txt
 *.orig
 
 # Kiro
+.kiro/
 .kilo/
 
 # Project-specific generated / scratch
@@ -70,3 +71,5 @@ exam/templates/exam/printledger*.html
 exam/templates/exam/get_marks_grade_sheet_*.html
 exam/templates/gradesheet_*.html
 exam/views_fixed.py
+
+grihakarya/DESIGN_PROMPT.md
