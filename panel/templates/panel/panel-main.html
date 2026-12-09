@@ -46,19 +46,10 @@
       overflow-x: hidden;
     }
 
-    /* Reserve scrollbar space on the body so the header width stays
-       consistent whether or not the page scrolls (modal open/close). */
+    /* Reserve scrollbar space so the header width stays consistent
+       whether or not the page scrolls (modal open/close). */
     body {
       scrollbar-gutter: stable;
-      padding-left: 15px;
-    }
-
-    /* Remove container-xl side padding so content fills viewport edge-to-edge.
-       Tabler's .container-xl normally adds 16px padding; we neutralise it to
-       match the concerns app's full-width feel. */
-    .container-xl {
-      padding-left: 0 !important;
-      padding-right: 0 !important;
     }
 
     .page,
@@ -88,11 +79,6 @@
     .page-body {
       margin-top: 0 !important;
       padding-top: 0.25rem !important;
-    }
-
-    /* content area fills the viewport (no centered-container side gaps) */
-    .page-body > .container-xl {
-      max-width: 100%;
     }
 
     /* Premium Navbar Aesthetics */
