@@ -8,6 +8,7 @@ from django.conf import settings
 import json
 import traceback
 import nepali_datetime
+from datetime import timedelta
 from django.urls import reverse
 import logging
 from types import SimpleNamespace
@@ -808,6 +809,345 @@ def parent_result_detail(request):
         calculation_type, assessment_source, term_list, term_acronym,
     )
     return render(request, "webview/parent_result_detail.html", context)
+
+
+def parent_attendance(request):
+    """Render parent attendance webview with daily, monthly, and session views."""
+    user = validate_webview_token(request, "parent")
+    if not user:
+        return render(request, "webview/error.html", {
+            "error_title": "Unauthorized Access",
+            "error_message": "Invalid or expired token. Please reopen the page from the app."
+        })
+        
+    phone = user  # validate_webview_token returns the phone for parent role
+    
+    current_session = get_current_session()
+    if not current_session:
+        return render(request, "webview/error.html", {
+            "error_title": "Configuration Error",
+            "error_message": "No active academic session configured."
+        })
+        
+    try:
+        phone_int = int(phone)
+    except ValueError:
+        return render(request, "webview/error.html", {
+            "error_title": "Invalid Phone",
+            "error_message": "Verified phone format is invalid."
+        })
+        
+    students = Student.objects.filter(
+        Q(fathers_phone=phone_int) |
+        Q(mothers_phone=phone_int) |
+        Q(guardian_phone=phone_int),
+        status=True
+    ).select_related('school')
+    
+    if not students.exists():
+        return render(request, "webview/error.html", {
+            "error_title": "No Enrolled Students",
+            "error_message": f"No student profiles are linked to phone number '{phone}'."
+        })
+    
+    from attendance.models import DailyAttendance
+
+    # View type: daily (default), monthly, or session
+    view_type = request.GET.get('view', 'daily')
+    # Optional Nepali date for the daily view (YYYY-MM-DD in BS)
+    date_str = (request.GET.get('date') or '').strip()
+    # Month selection for monthly/session views (Y-MM format)
+    month_str = request.GET.get('month')  # e.g., "2081-10"
+    
+    # Determine the target Nepali date (daily) or month (monthly/session)
+    today = nepali_datetime.date.today()
+    target_date = today
+    if view_type == 'daily':
+        if date_str:
+            try:
+                parts = date_str.split('-')
+                if len(parts) == 3:
+                    target_date = nepali_datetime.date(int(parts[0]), int(parts[1]), int(parts[2]))
+            except Exception:
+                target_date = today
+    elif month_str and month_str.strip():
+        try:
+            parts = month_str.split('-')
+            if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+                y, m = int(parts[0]), int(parts[1])
+                if 1 <= m <= 12:
+                    target_date = nepali_datetime.date(y, m, 1)
+        except Exception:
+            target_date = today
+    
+    # Display as Nepali (BS) date
+    bs_year = target_date.year
+    bs_month = target_date.month
+    bs_day = target_date.day
+    selected_date_display = f"{bs_year}-{bs_month:02d}-{bs_day:02d}"
+    # Nepali month navigation links (BS)
+    if bs_month == 1:
+        prev_month_link = f"{bs_year - 1}-12"
+    else:
+        prev_month_link = f"{bs_year}-{bs_month - 1:02d}"
+    if bs_month == 12:
+        next_month_link = f"{bs_year + 1}-01"
+    else:
+        next_month_link = f"{bs_year}-{bs_month + 1:02d}"
+    month_link_val = f"{bs_year}-{bs_month:02d}"
+    
+    # ------------------------------------------------------------------
+    # Daily view: attendance for a specific date
+    # ------------------------------------------------------------------
+    if view_type == 'daily':
+        selected_date = target_date.to_datetime_date()
+        
+        # Get attendance records for the selected date
+        reg_nos = [s.reg_no for s in students]
+        attendance_map = {}
+        if reg_nos:
+            attendance_records = DailyAttendance.objects.filter(
+                session=current_session,
+                date=selected_date,
+                reg_no__in=reg_nos,
+            )
+            attendance_map = {
+                rec.reg_no_id: rec
+                for rec in attendance_records
+            }
+        
+        # Build student attendance data
+        student_attendance = []
+        for student in students:
+            ss_qs = StudentSession.objects.filter(
+                student=student,
+                session=current_session,
+                status=True
+            ).select_related('grade', 'section')
+            
+            if not ss_qs.exists():
+                continue
+                
+            ss = ss_qs.first()
+            reg_no = student.reg_no
+            rec = attendance_map.get(reg_no)
+            
+            is_present = True
+            absent_informed = False
+            remarks = ""
+            
+            if rec:
+                is_present = rec.is_present
+                absent_informed = rec.absent_informed
+                remarks = rec.remarks or ""
+            
+            student_attendance.append({
+                'student': student,
+                'grade': ss.grade,
+                'section': ss.section,
+                'roll_no': ss.roll_no,
+                'is_present': is_present,
+                'absent_informed': absent_informed,
+                'remarks': remarks,
+            })
+        
+        # Daily-specific context
+        navigation = {
+            'prev': f"/webview/parent/attendance/?view=daily&date={((target_date - timedelta(days=1))).strftime('%Y-%m-%d')}",
+            'next': f"/webview/parent/attendance/?view=daily&date={((target_date + timedelta(days=1))).strftime('%Y-%m-%d')}",
+        }
+        title = 'Daily Attendance'
+        mode = 'daily'
+    
+    # ------------------------------------------------------------------
+    # Monthly view: attendance for a whole month, per student
+    # ------------------------------------------------------------------
+    elif view_type == 'monthly':
+        # Generate all valid dates in the selected Nepali month.
+        # Nepali months may have 29-32 days, so probe day by day.
+        all_dates = []
+        for _d in range(1, 33):
+            try:
+                all_dates.append(nepali_datetime.date(bs_year, bs_month, _d))
+            except Exception:
+                break
+        # Convert to datetime_date for ORM
+        datetime_dates = [d.to_datetime_date() for d in all_dates]
+        
+        # Get all attendance records for this month across all students
+        reg_nos = [s.reg_no for s in students]
+        attendance_records = DailyAttendance.objects.filter(
+            session=current_session,
+            date__range=[datetime_dates[0], datetime_dates[-1]],
+            reg_no__in=reg_nos,
+        )
+        
+        # Build a per-student, per-date map: student.reg_no -> {date: record}
+        student_attendance_map = {}
+        for student in students:
+            student_attendance_map[student.reg_no] = {}
+        
+        for rec in attendance_records:
+            # rec.reg_no_id gives the reg_no string (due to to_field='reg_no')
+            s_reg = rec.reg_no_id
+            rec_date = rec.date
+            if s_reg in student_attendance_map and rec_date:
+                # Format date to YYYY-MM-DD string for key
+                date_key = rec_date.strftime('%Y-%m-%d')
+                student_attendance_map[s_reg][date_key] = rec
+        
+        # Build per-student monthly attendance data
+        student_attendance = []
+        for student in students:
+            ss_qs = StudentSession.objects.filter(
+                student=student,
+                session=current_session,
+                status=True
+            ).select_related('grade', 'section')
+            
+            if not ss_qs.exists():
+                continue
+                
+            ss = ss_qs.first()
+            student_records = student_attendance_map.get(student.reg_no, {})
+            
+            # Count present/absent/informed days
+            present_count = 0
+            absent_count = 0
+            informed_count = 0
+            total_days = len(datetime_dates)
+            
+            # Build day-by-day data for the template
+            days_data = []
+            for d in datetime_dates:
+                date_str = d.strftime('%Y-%m-%d')
+                rec = student_records.get(date_str)
+                if rec:
+                    if rec.is_present:
+                        present_count += 1
+                        status = 'present'
+                        status_text = 'Present'
+                    elif rec.absent_informed:
+                        informed_count += 1
+                        status = 'informed'
+                        status_text = 'Absent (Informed)'
+                    else:
+                        absent_count += 1
+                        status = 'absent'
+                        status_text = 'Absent'
+                else:
+                    status = 'not_marked'
+                    status_text = 'Not Marked'
+                
+                days_data.append({
+                    'date': date_str,
+                    'status': status,
+                    'status_text': status_text,
+                })
+            
+            student_attendance.append({
+                'student': student,
+                'grade': ss.grade,
+                'section': ss.section,
+                'roll_no': ss.roll_no,
+                'present_count': present_count,
+                'absent_count': absent_count,
+                'informed_count': informed_count,
+                'total_days': total_days,
+                'days_data': days_data,
+            })
+        
+        title = 'Monthly Attendance'
+        mode = 'monthly'
+        navigation = {
+            'prev': f"/webview/parent/attendance/?view=monthly&month={prev_month_link}",
+            'next': f"/webview/parent/attendance/?view=monthly&month={next_month_link}",
+        }
+    
+    # ------------------------------------------------------------------
+    # Session view: attendance summary for the entire session
+    # ------------------------------------------------------------------
+    else:  # session view
+        # Determine the AD date range for the current academic session
+        try:
+            session_year_bs = int(str(current_session.year).strip())
+        except (TypeError, ValueError):
+            session_year_bs = today.year
+        try:
+            session_start = nepali_datetime.date(session_year_bs, 1, 1).to_datetime_date()
+        except Exception:
+            session_start = today.to_datetime_date()
+        try:
+            session_end = nepali_datetime.date(session_year_bs + 1, 1, 1).to_datetime_date() - timedelta(days=1)
+        except Exception:
+            session_end = today.to_datetime_date()
+        if session_end > today.to_datetime_date():
+            session_end = today.to_datetime_date()
+        
+        reg_nos = [s.reg_no for s in students]
+        attendance_records = DailyAttendance.objects.filter(
+            session=current_session,
+            date__gte=session_start,
+            date__lte=session_end,
+            reg_no__in=reg_nos,
+        )
+        
+        # Build per-student attendance summary
+        student_attendance = []
+        for student in students:
+            ss_qs = StudentSession.objects.filter(
+                student=student,
+                session=current_session,
+                status=True
+            ).select_related('grade', 'section')
+            
+            if not ss_qs.exists():
+                continue
+                
+            ss = ss_qs.first()
+            student_records = attendance_records.filter(reg_no_id=student.reg_no)
+            
+            present_count = student_records.filter(is_present=True).count()
+            absent_count = student_records.filter(is_present=False).count()
+            informed_count = student_records.filter(absent_informed=True).count()
+            total_days = student_records.count()
+            
+            # Calculate attendance percentage
+            attendance_pct = round((present_count / total_days * 100) if total_days > 0 else 0, 2) if total_days > 0 else 0
+            
+            student_attendance.append({
+                'student': student,
+                'grade': ss.grade,
+                'section': ss.section,
+                'roll_no': ss.roll_no,
+                'present_count': present_count,
+                'absent_count': absent_count,
+                'informed_count': informed_count,
+                'total_days': total_days,
+                'attendance_pct': attendance_pct,
+            })
+        
+        title = 'Session Attendance Summary'
+        mode = 'session'
+        navigation = {}
+    
+    context = {
+        'student_attendance': student_attendance,
+        'selected_date': selected_date_display,
+        'parent_phone': phone,
+        'token': request.GET.get("token", ""),
+        'current_session': current_session,
+        'view_type': view_type,
+        'mode': mode,
+        'title': title,
+        'navigation': navigation,
+        'month_link_val': month_link_val,
+        'prev_month': prev_month_link,
+        'next_month': next_month_link,
+        'today': today,
+        'today_str': today.strftime('%Y-%m-%d'),
+    }
+    return render(request, "webview/parent_attendance.html", context)
 
 
 @csrf_exempt

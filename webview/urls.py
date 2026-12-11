@@ -6,6 +6,7 @@ urlpatterns = [
     path("parent/homework/", views.parent_homework, name="parent_homework"),
     path("parent/result/", views.parent_result, name="parent_result"),
     path("parent/result/detail/", views.parent_result_detail, name="parent_result_detail"),
+    path("parent/attendance/", views.parent_attendance, name="parent_attendance"),
     path("teacher/homework/", views.teacher_homework, name="teacher_homework"),
     path("teacher/marks/", views.teacher_marks, name="teacher_marks"),
     path("teacher/marks/entry/", views.teacher_marks_entry, name="teacher_marks_entry"),
