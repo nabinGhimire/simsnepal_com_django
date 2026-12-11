@@ -19,6 +19,12 @@ from grihakarya.models import HomeworkEntry, HomeworkEntryAuditLog
 User = get_user_model()
 signer = TimestampSigner(key=settings.SIMS_WEBVIEW_SIGNER_KEY, salt='')
 
+# Nepali (BS) month names, indexed 1-12
+NEPALI_MONTH_NAMES = [
+    "Baisakh", "Jestha", "Asar", "Shrawan", "Bhadra", "Ashwin",
+    "Kartik", "Mangsir", "Poush", "Magh", "Falgun", "Chaitra",
+]
+
 
 def get_current_session():
     return EduSession.objects.filter(status=True).first()
@@ -904,6 +910,15 @@ def parent_attendance(request):
     else:
         next_month_link = f"{bs_year}-{bs_month + 1:02d}"
     month_link_val = f"{bs_year}-{bs_month:02d}"
+
+    # Weekday header labels (Sunday-first, matching the Nepali calendar week)
+    weekday_names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    # Blank cells placed before the 1st so day cells line up under the correct
+    # weekday column (set by the monthly view below).
+    first_weekday_index = 0
+
+    # Display label for the selected Nepali month (e.g. "Bhadra 2083")
+    month_name = f"{NEPALI_MONTH_NAMES[bs_month - 1]} {bs_year}" if 1 <= bs_month <= 12 else ""
     
     # ------------------------------------------------------------------
     # Daily view: attendance for a specific date
@@ -982,6 +997,10 @@ def parent_attendance(request):
                 break
         # Convert to datetime_date for ORM
         datetime_dates = [d.to_datetime_date() for d in all_dates]
+
+        # Blank cells before day 1 so the calendar aligns to weekday columns
+        if all_dates:
+            first_weekday_index = (all_dates[0].to_datetime_date().weekday() + 1) % 7
         
         # Get all attendance records for this month across all students
         reg_nos = [s.reg_no for s in students]
@@ -1028,8 +1047,9 @@ def parent_attendance(request):
             
             # Build day-by-day data for the template
             days_data = []
-            for d in datetime_dates:
-                date_str = d.strftime('%Y-%m-%d')
+            for d in all_dates:
+                dt = d.to_datetime_date()
+                date_str = dt.strftime('%Y-%m-%d')
                 rec = student_records.get(date_str)
                 if rec:
                     if rec.is_present:
@@ -1050,6 +1070,8 @@ def parent_attendance(request):
                 
                 days_data.append({
                     'date': date_str,
+                    'day': d.day,
+                    'weekday': weekday_names[(dt.weekday() + 1) % 7],
                     'status': status,
                     'status_text': status_text,
                 })
@@ -1155,6 +1177,10 @@ def parent_attendance(request):
         'next_month': next_month_link,
         'today': today,
         'today_str': today.strftime('%Y-%m-%d'),
+        'weekday_names': weekday_names,
+        'first_weekday_index': first_weekday_index,
+        'leading_blanks': range(first_weekday_index),
+        'month_name': month_name,
     }
     return render(request, "webview/parent_attendance.html", context)
 

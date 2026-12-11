@@ -28,6 +28,7 @@
     .student-name {font-size: 1rem; font-weight: 700; margin: 0;}
     .student-meta {font-size: .75rem; color: #6c757d; margin-top: 2px;}
     .class-chip {display: inline-block; font-size: .7rem; font-weight: 600; color: #008877; background: #e6f3f2; padding: 3px 9px; border-radius: 999px; margin-top: 6px;}
+    .month-chip {flex: 0 0 auto; align-self: flex-start; margin-left: auto; font-size: .68rem; font-weight: 700; color: #00776a; background: #e6f3f2; padding: 3px 10px; border-radius: 999px; white-space: nowrap;}
     .attendance-item {padding: 14px 16px; border-bottom: 1px dashed #eef3f2;}
     .attendance-item:last-child {border-bottom: 0;}
     .status-pill {display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 600; padding: 4px 11px; border-radius: 999px;}
@@ -43,11 +44,15 @@
     .stat-box.absent .num {color: #c0392b;}
     .stat-box.informed .num {color: #b45309;}
     .pct-badge {font-size: .82rem; font-weight: 700; color: #008877; background: #e6f3f2; padding: 3px 10px; border-radius: 999px;}
-    .days-grid {display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px;}
-    .day-cell {font-size: .72rem; text-align: center; padding: 6px 0; border-radius: 7px; background: #f1f5f4; color: #adb5bd; font-weight: 600;}
-    .day-cell.present {background: #d1f5e0; color: #0f5132;}
-    .day-cell.absent {background: #fbdcdc; color: #842029;}
-    .day-cell.informed {background: #fff0d1; color: #7a4b00;}
+    .calendar-block {margin-top: 14px; padding: 12px; background: #f8faf9; border: 1px solid #e7efed; border-radius: 12px;}
+    .calendar-title {font-size: .7rem; font-weight: 700; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 8px;}
+    .days-grid {display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;}
+    .day-head {font-size: .6rem; text-align: center; color: #6c757d; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; padding-bottom: 2px;}
+    .day-cell {display: flex; align-items: center; justify-content: center; min-height: 32px; padding: 4px 0; border-radius: 7px; font-size: .76rem; font-weight: 600; background: #fff; border: 1px solid #e7efed; color: #adb5bd;}
+    .day-cell.empty {background: transparent; border-color: transparent;}
+    .day-cell.present {background: #d1f5e0; border-color: #b7ead0; color: #0f5132;}
+    .day-cell.absent {background: #fbdcdc; border-color: #f4c4c4; color: #842029;}
+    .day-cell.informed {background: #fff0d1; border-color: #f6dfae; color: #7a4b00;}
     .legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .7rem; color: #6c757d;}
     .legend span {display: inline-flex; align-items: center; gap: 5px;}
     .legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
@@ -111,6 +116,9 @@
               {% if entry.student.school.name %}<div class="student-meta">{{ entry.student.school.name }}</div>{% endif %}
               <span class="class-chip">Grade {{ entry.grade }} &middot; Section {{ entry.section }}</span>
             </div>
+            {% if view_type == 'monthly' and month_name %}
+              <span class="month-chip">{{ month_name }}</span>
+            {% endif %}
           </div>
 
           {% if view_type == 'daily' %}
@@ -136,16 +144,25 @@
                 <div class="stat-box informed"><div class="num">{{ entry.informed_count }}</div><div class="lbl">Informed</div></div>
                 <div class="stat-box"><div class="num">{{ entry.total_days }}</div><div class="lbl">Days</div></div>
               </div>
-              <div class="days-grid">
-                {% for d in entry.days_data %}
-                  <div class="day-cell {{ d.status }}" title="{{ d.day }} - {{ d.status_text }}">{{ d.day }}</div>
-                {% endfor %}
-              </div>
-              <div class="legend">
-                <span><i style="background:#d1f5e0"></i>Present</span>
-                <span><i style="background:#fbdcdc"></i>Absent</span>
-                <span><i style="background:#fff0d1"></i>Informed</span>
-                <span><i style="background:#f1f5f4"></i>Not marked</span>
+              <div class="calendar-block">
+                <div class="calendar-title"><i class="ti ti-calendar-month me-1"></i>Day-wise Attendance</div>
+                <div class="days-grid">
+                  {% for wd in weekday_names %}
+                    <div class="day-head">{{ wd }}</div>
+                  {% endfor %}
+                  {% for _ in leading_blanks %}
+                    <div class="day-cell empty"></div>
+                  {% endfor %}
+                  {% for d in entry.days_data %}
+                    <div class="day-cell {{ d.status }}" title="{{ d.weekday }} {{ d.day }} - {{ d.status_text }}">{{ d.day }}</div>
+                  {% endfor %}
+                </div>
+                <div class="legend">
+                  <span><i style="background:#d1f5e0;border:1px solid #b7ead0"></i>Present</span>
+                  <span><i style="background:#fbdcdc;border:1px solid #f4c4c4"></i>Absent</span>
+                  <span><i style="background:#fff0d1;border:1px solid #f6dfae"></i>Informed</span>
+                  <span><i style="background:#fff;border:1px solid #e7efed"></i>Not marked</span>
+                </div>
               </div>
             </div>
 
