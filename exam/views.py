@@ -622,10 +622,21 @@ def subjectwisemarks(request):
             messages.error(request, 'Please select a grade.')
         else:
             # Build subject list for the selected grade
-            from sms.models import Subject
+            from sms.models import Subject, MarkObtained
             try:
                 selected_grade = SchoolGrade.objects.get(id=grade_id)
                 subjects = Subject.objects.filter(branch=school, grade=selected_grade, status=True).order_by('id')
+                # Flag subjects that already have marks entered for this term
+                marked_subjects = set()
+                if term_id:
+                    marked_subjects = set(
+                        MarkObtained.objects.filter(
+                            school=school, grade=selected_grade, term_id=term_id,
+                            session=current_session,
+                        ).values_list('subject_id', flat=True)
+                    )
+                for subj in subjects:
+                    subj.has_marks = subj.id in marked_subjects
                 # Also get sections for this grade for server-side rendering
                 sections_for_grade = {
                     str(s.id): s.section
@@ -645,8 +656,10 @@ def subjectwisemarks(request):
 
 @login_required
 def subject_wise_marks_entry(request):
-    """Actual marks entry form — exam app implementation."""
-    from sms.models import SchoolGrade, Section, StudentSession, Subject, MarkObtained
+    """Marks entry grid — opens a subject's marks form and saves on submit."""
+    from sms.models import (
+        SchoolGrade, Section, StudentSession, Subject, GradeFullMarks, MarkObtained,
+    )
     from exam.models import SchoolTerm
 
     branchuser, error = get_branch_info(request.user)
@@ -656,63 +669,107 @@ def subject_wise_marks_entry(request):
     school = branchuser.school
     current_session = get_current_session()
 
-    if request.method == 'POST':
-        term_id = request.POST.get('term')
-        grade_id = request.POST.get('grade')
-        section_id = request.POST.get('section')
-        subject_id = request.POST.get('subject')
+    term_id = request.POST.get('term') or request.GET.get('term')
+    grade_id = request.POST.get('grade') or request.GET.get('grade')
+    section_id = request.POST.get('section') or request.GET.get('section')
+    subject_id = request.POST.get('subject') or request.GET.get('subject')
+    order = int(request.POST.get('order') or request.GET.get('order') or 1)
 
-        try:
-            term = SchoolTerm.objects.get(id=term_id)
-            grade = SchoolGrade.objects.get(id=grade_id)
-            section = Section.objects.get(id=section_id, session=current_session)
-            subject = Subject.objects.get(id=subject_id)
-        except (SchoolTerm.DoesNotExist, SchoolGrade.DoesNotExist, Section.DoesNotExist, Subject.DoesNotExist):
-            return HttpResponse("Invalid selection.")
+    if not (term_id and grade_id and section_id and subject_id):
+        return redirect('exam:subject_wise_marks')
 
-        students = StudentSession.objects.filter(
-            grade=grade, session=current_session, section=section, status=True
-        ).select_related('student').order_by('roll_no')
+    try:
+        grade = SchoolGrade.objects.get(id=grade_id)
+        section = Section.objects.get(id=section_id)
+        subject = Subject.objects.get(id=subject_id)
+        term_exam = SchoolTerm.objects.get(id=term_id)
+    except (SchoolGrade.DoesNotExist, Section.DoesNotExist,
+            Subject.DoesNotExist, SchoolTerm.DoesNotExist):
+        messages.error(request, 'Invalid selection.')
+        return redirect('exam:subject_wise_marks')
 
-        # Process marks submission
-        for student in students:
-            th_mo = request.POST.get(f'{student.student_id}_th_mo', '0')
-            pr_mo = request.POST.get(f'{student.student_id}_pr_mo', '0')
+    student_query = StudentSession.objects.filter(
+        session=current_session, grade=grade, section=section, status=True
+    ).select_related('student')
+    if order == 2:
+        students = student_query.order_by('roll_no')
+    elif order == 3:
+        students = student_query.order_by('student__name')
+    else:
+        students = student_query.order_by('student__reg_no')
+
+    try:
+        fullmark = GradeFullMarks.objects.get(
+            school=school, grade=grade, session=current_session,
+            term=term_exam, subject=subject,
+        )
+    except GradeFullMarks.DoesNotExist:
+        messages.error(request, 'Full marks configuration missing for this subject.')
+        return redirect('exam:subject_wise_marks')
+
+    pra_marks = fullmark.pr_fm > 0
+    submitting = request.POST.get('submittedhere') == '1'
+
+    marks_dict = {
+        m.student_id: m for m in MarkObtained.objects.filter(
+            school=school, grade=grade, term=term_exam,
+            subject=subject, session=current_session
+        )
+    }
+
+    new_desc = {}
+    for ss in students:
+        student = ss.student
+        reg_no = student.reg_no
+
+        if submitting:
+            is_absent = request.POST.get(f'{reg_no}_absent') == '1'
             try:
-                th_mo = int(th_mo) if th_mo else 0
+                th_mo = int(request.POST.get(f'{reg_no}_th') or 0)
             except ValueError:
                 th_mo = 0
             try:
-                pr_mo = int(pr_mo) if pr_mo else 0
+                pr_mo = int(request.POST.get(f'{reg_no}_pr') or 0) if pra_marks else 0
             except ValueError:
+                pr_mo = 0
+            if is_absent:
+                th_mo = 0
                 pr_mo = 0
 
             MarkObtained.objects.update_or_create(
-                student=student.student,
-                session=current_session,
-                grade=grade,
-                term=term,
-                subject=subject,
-                defaults={
-                    'th_mo': th_mo,
-                    'pr_mo': pr_mo,
-                    'school': school,
-                }
+                student=student, school=school, grade=grade,
+                term=term_exam, subject=subject, session=current_session,
+                defaults={'th_mo': th_mo, 'pr_mo': pr_mo, 'is_absent': is_absent}
             )
+            new_desc[reg_no] = {
+                'name': student.name, 'roll_no': ss.roll_no,
+                'th_mo': th_mo, 'pr_mo': pr_mo, 'is_absent': is_absent,
+            }
+        else:
+            mo = marks_dict.get(ss.student_id)
+            new_desc[reg_no] = {
+                'name': student.name, 'roll_no': ss.roll_no,
+                'th_mo': mo.th_mo if mo else 0,
+                'pr_mo': mo.pr_mo if mo else 0,
+                'is_absent': mo.is_absent if mo else False,
+            }
 
+    if submitting:
         messages.success(request, 'Marks saved successfully.')
-        return redirect('exam:subject_wise_marks')
-
-    # GET - show selection form
-    exam_types = SchoolTerm.objects.filter(school=school, active=True)
-    grades = SchoolGrade.objects.filter(school=school, active=True).order_by('grade_weight')
+        entry_url = reverse('exam:subject_wise_marks_entry')
+        return redirect(
+            f'{entry_url}?term={term_id}&grade={grade_id}&section={section_id}'
+            f'&subject={subject_id}&order={order}'
+        )
 
     ctx = _nav_context(request)
     ctx.update({
-        'exam_types': exam_types, 'grades': grades, 'school': school,
+        'school': school, 'term_exam': term_exam, 'grade': grade,
+        'section': section, 'subject': subject, 'fullmark': fullmark,
+        'praMarks': pra_marks, 'new_desc': new_desc, 'order': order,
         'branchuser': branchuser, 'is_exam_subject': True,
     })
-    return render(request, 'exam/subjectwisemarks.html', ctx)
+    return render(request, 'exam/subjectwisemarksform.html', ctx)
 
 
 # ── Result Management ────────────────────────────────────────────────────────

@@ -62,7 +62,7 @@ urlpatterns = [
 
     # ── Subject-wise Marks ────────────────────────────────────────────────────────
     path('marks-entry/subject-wise/', views.subjectwisemarks, name='subject_wise_marks'),
-    path('marks-entry/subject-wise/save/', views.subject_wise_marks_entry, name='save_subject_wise_marks'),
+    path('marks-entry/subject-wise/entry/', views.subject_wise_marks_entry, name='subject_wise_marks_entry'),
 
     # ── Results ───────────────────────────────────────────────────────────────────
     path('result/', views.resultmanagement, name='publish_result'),

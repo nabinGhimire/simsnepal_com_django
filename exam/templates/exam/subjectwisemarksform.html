@@ -1,0 +1,134 @@
+{% extends 'exam/base.html' %}
+{% block title %}Marks Entry — {{ subject }}{% endblock %}
+
+{% block exam_content %}
+<div style="padding:1rem;">
+
+  <!-- Header -->
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:1rem;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="width:34px;height:34px;border-radius:8px;background:rgba(0,136,119,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+        <i class="fa-solid fa-pen" style="color:var(--exam-primary);font-size:0.85rem;"></i>
+      </div>
+      <div>
+        <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0;">Marks Entry: {{ subject }}</h2>
+        <p style="font-size:0.8rem;color:var(--exam-text-muted);margin:0;">
+          {{ school.name|upper }} &middot; {{ term_exam.term_name|upper }}
+        </p>
+      </div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:6px;">
+      <span class="badge-status" style="background:rgba(0,136,119,0.1);color:var(--exam-primary);">Grade: {{ grade }}</span>
+      <span class="badge-status" style="background:rgba(47,179,68,0.1);color:var(--exam-success);">Section: {{ section.section }}</span>
+    </div>
+  </div>
+
+  <div class="card shadow-sm" style="border:1px solid var(--exam-border);border-radius:8px;overflow:hidden;">
+    <form action="{% url 'exam:subject_wise_marks_entry' %}" method="POST" id="marks-entry-form">
+      {% csrf_token %}
+      <input type="hidden" name="term" value="{{ term_exam.id }}">
+      <input type="hidden" name="grade" value="{{ grade.id }}">
+      <input type="hidden" name="section" value="{{ section.id }}">
+      <input type="hidden" name="subject" value="{{ subject.id }}">
+      <input type="hidden" name="order" value="{{ order }}">
+      <input type="hidden" name="submittedhere" value="1">
+
+      <div class="table-responsive">
+        <table class="exam-table" style="width:100%;border-collapse:collapse;">
+          <thead>
+            <tr>
+              <th style="text-align:left;width:110px;">Reg. No</th>
+              <th style="text-align:left;">Name</th>
+              <th style="text-align:left;width:90px;">Roll No</th>
+              <th style="text-align:center;width:80px;">Absent</th>
+              <th style="text-align:center;width:150px;">Theory (Max: {{ fullmark.th_fm }})</th>
+              {% if praMarks %}
+              <th style="text-align:center;width:150px;">Practical (Max: {{ fullmark.pr_fm }})</th>
+              {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for key, value in new_desc.items %}
+            <tr>
+              <td style="font-weight:600;">{{ key }}</td>
+              <td>{{ value.name }}</td>
+              <td style="color:var(--exam-text-muted);">{{ value.roll_no }}</td>
+              <td style="text-align:center;">
+                <input type="checkbox" id="{{ key }}_absent" name="{{ key }}_absent" value="1" {% if value.is_absent %}checked{% endif %} class="form-check-input student-absent-chk" data-reg="{{ key }}">
+              </td>
+              <td style="text-align:center;">
+                <input type="number" id="{{ key }}_th" name="{{ key }}_th" min="0" max="{{ fullmark.th_fm }}" value="{% if not value.is_absent and value.th_mo != 0 %}{{ value.th_mo }}{% endif %}" class="exam-input mx-auto" style="width:110px;text-align:center;">
+              </td>
+              {% if praMarks %}
+              <td style="text-align:center;">
+                <input type="number" id="{{ key }}_pr" name="{{ key }}_pr" min="0" max="{{ fullmark.pr_fm }}" value="{% if not value.is_absent and value.pr_mo != 0 %}{{ value.pr_mo }}{% endif %}" class="exam-input mx-auto" style="width:110px;text-align:center;">
+              </td>
+              {% endif %}
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" style="text-align:center;color:var(--exam-text-muted);padding:1.2rem;">No students found for this grade and section.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="exam-save-footer" style="text-align:right;display:flex;justify-content:space-between;align-items:center;">
+        <a href="{% url 'exam:subject_wise_marks' %}" class="exam-btn exam-btn-ghost" style="font-size:0.82rem;">
+          <i class="fa-solid fa-arrow-left me-1"></i> Back
+        </a>
+        <button type="submit" class="exam-btn exam-btn-success" style="font-size:0.85rem;padding:0.42rem 1.2rem;">
+          <i class="fa-solid fa-floppy-disk me-1"></i> Submit Marks
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    function toggleAbsent(chk) {
+        var reg = chk.getAttribute('data-reg');
+        var thInput = document.getElementById(reg + '_th');
+        var prInput = document.getElementById(reg + '_pr');
+        [thInput, prInput].forEach(function(inp) {
+            if (!inp) return;
+            if (chk.checked) {
+                inp.setAttribute('data-old-val', inp.value);
+                inp.value = '';
+                inp.disabled = true;
+            } else {
+                inp.disabled = false;
+                if (inp.hasAttribute('data-old-val')) {
+                    inp.value = inp.getAttribute('data-old-val');
+                }
+            }
+        });
+    }
+
+    document.querySelectorAll('.student-absent-chk').forEach(function(chk) {
+        toggleAbsent(chk);
+        chk.addEventListener('change', function() { toggleAbsent(chk); });
+    });
+
+    var form = document.getElementById('marks-entry-form');
+    if (form) {
+        form.addEventListener('submit', function() {
+            document.querySelectorAll('.student-absent-chk').forEach(function(chk) {
+                if (!chk.checked) return;
+                var reg = chk.getAttribute('data-reg');
+                var thInput = document.getElementById(reg + '_th');
+                var prInput = document.getElementById(reg + '_pr');
+                if (thInput) thInput.disabled = false;
+                if (prInput) prInput.disabled = false;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

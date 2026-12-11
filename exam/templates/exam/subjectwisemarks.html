@@ -109,8 +109,7 @@
             <div style="font-size:0.78rem;color:var(--exam-text-muted);">Select a subject to enter marks</div>
           </div>
         </div>
-        <form action="{% url 'exam:save_subject_wise_marks' %}" method="POST" target="_blank">
-          {% csrf_token %}
+        <form action="{% url 'exam:subject_wise_marks_entry' %}" method="GET">
           <input type="hidden" name="term" value="{{ term_id }}">
           <input type="hidden" name="grade" value="{{ grade_id }}">
           <input type="hidden" name="section" value="{{ section_id }}">
@@ -130,8 +129,8 @@
                   <td class="text-muted" style="padding:0.4rem 0.5rem;">{{ forloop.counter }}</td>
                   <td style="padding:0.4rem 0.5rem;">{{ subject.subject }}</td>
                   <td style="padding:0.4rem 0.5rem;">
-                    <button type="submit" name="subject" value="{{ subject.id }}" class="exam-btn exam-btn-primary" style="font-size:0.75rem;padding:0.28rem 0.65rem;">
-                      <i class="fa-solid fa-pen me-1"></i> Enter Marks
+                    <button type="submit" name="subject" value="{{ subject.id }}" class="exam-btn {% if subject.has_marks %}exam-btn-warning{% else %}exam-btn-primary{% endif %}" style="font-size:0.75rem;padding:0.28rem 0.65rem;">
+                      {% if subject.has_marks %}<i class="fa-solid fa-pen-to-square me-1"></i> Edit Marks{% else %}<i class="fa-solid fa-pen me-1"></i> Enter Marks{% endif %}
                     </button>
                   </td>
                 </tr>
@@ -150,6 +149,7 @@
 {% endblock %}
 
 {% block scripts %}
+{{ block.super }}
 <script>
 var section_list = JSON.parse('{{ section_list|escapejs }}');
 function populate(s1, s2) {
