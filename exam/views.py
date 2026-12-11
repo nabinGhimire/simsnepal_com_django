@@ -1263,7 +1263,7 @@ def marksgradesheet(request):
         term_id = request.POST.get('term')
         grade_id = request.POST.get('grade2')
         section_id = request.POST.get('section2')
-        ledger_type = int(request.POST.get('ledger_type', 1))  # 1=Grade, 2=Marks
+        ledger_type = int(request.POST.get('ledger_type', 2))  # 1=Marks, 2=Grade
         printtype = int(request.POST.get('printtype', 1))  # 1=Detail, 2=Summary
 
         try:
@@ -1454,8 +1454,8 @@ def marksgradesheet(request):
                 'pr_pm': gfm.pr_pm if gfm else 0,
             })
 
-        # Determine ledger type from form: 1=Grade, 2=Marks
-        ledger_type = int(request.POST.get('ledger_type', 1))
+        # Determine ledger type from form: 1=Marks, 2=Grade
+        ledger_type = int(request.POST.get('ledger_type', 2))
         
         ctx = _nav_context(request)
         ctx.update({
@@ -1483,7 +1483,7 @@ def marksgradesheet(request):
         })
 
         # Determine template based on ledger_type and printtype
-        if ledger_type == 2:  # Marks
+        if ledger_type == 1:  # Marks
             if printtype == 2:  # Summary
                 ctx.update({
                     'data': student_data,
