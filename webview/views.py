@@ -700,18 +700,27 @@ def parent_result_detail(request):
         return render(request, "webview/parent_result_detail_ng.html", context)
 
     # ------------------------------------------------------------------ #
-    # Route: New Grading System + Grade Ledger (grading_type=2, ledger=2) #
+    # Route: Grade Ledger (per-grade ledger_type == GRADE)                #
+    # Follows the grade's own config so legacy and new grading both       #
+    # render the grades-only sheet whenever the ledger is set to GRADE.    #
     # ------------------------------------------------------------------ #
-    if grading_type == 2 and ledger_type == 2:
-        # Use the final term in term_list for aggregate grade (weighted total)
+    if ledger_type == 2:
+        # The Aggregate column reflects the final term in term_list, so GPA /
+        # overall grade must come from that same term (not a cross-term
+        # average) to stay consistent and match the exam grade sheet.
         final_t_id = term_list[-1] if term_list else None
+        final_result = per_term_results.get(final_t_id, {}) if final_t_id else {}
+        grade_has_ng = final_result.get('fail_count', 0) > 0
+        grade_gpa = 0 if grade_has_ng else round(float(final_result.get('cgpa', 0) or 0), 2)
+        grade_gpa_grade, grade_gpa_symbol = (
+            get_grade_point_from_point(float(grade_gpa)) if grade_gpa > 0 else ('NG', ' ')
+        )
 
         grade_rows = []
         for subject in subjects:
             sub_id = subject.id
 
             terms_data = []
-            row_failed = False
             has_any_mark = False
 
             for t_id in term_list:
@@ -725,8 +734,6 @@ def parent_result_detail(request):
                 has_pr = bool(mo.get('pr_fm', 0))
                 if has_th or has_pr:
                     has_any_mark = True
-                if th_fail or pr_fail:
-                    row_failed = True
                 terms_data.append({
                     'term_id': t_id,
                     'th': th_g if has_th else '—',
@@ -746,13 +753,15 @@ def parent_result_detail(request):
                 agg_mo = per_term_results[final_t_id].get('mo_dict', {}).get(sub_id, {})
             agg_grade = str(agg_mo.get('total_grade', '-')).strip() + str(agg_mo.get('total_symbol', '')).strip()
             agg_gp = agg_mo.get('total_point', 0)
+            # Failure badge follows the aggregate (final) term, like the GPA.
+            agg_failed = bool(agg_mo.get('th_fail', False) or agg_mo.get('pr_fail', False))
 
             grade_rows.append({
                 'subject': subject.subject,
                 'terms': terms_data,
                 'agg_grade': agg_grade,
                 'agg_gp': round(float(agg_gp), 2) if agg_gp else 0,
-                'failed': row_failed,
+                'failed': agg_failed,
             })
 
         grade_context = {
@@ -767,9 +776,9 @@ def parent_result_detail(request):
             'term_acronym': term_acronym,
             # Ordered list of (t_id, acronym) for template iteration
             'term_acronym_items': [(t_id, term_acronym[t_id]) for t_id in term_list],
-            'gpa': gpa,
-            'gpa_grade': f"{gpa_grade}{gpa_symbol}".strip(),
-            'has_ng': has_ng,
+            'gpa': grade_gpa,
+            'gpa_grade': f"{grade_gpa_grade}{grade_gpa_symbol}".strip(),
+            'has_ng': grade_has_ng,
             'attendance': attendance,
             'th_short': terminology.theory_short if terminology else 'TH',
             'pr_short': terminology.practical_short if terminology else 'PR',
