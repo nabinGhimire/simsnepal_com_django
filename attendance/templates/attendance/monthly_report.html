@@ -15,11 +15,33 @@
       </div>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+      {% if edit_mode %}
+      <button type="submit" form="monthlyMatrixForm" class="att-btn att-btn-primary" style="white-space:nowrap;">
+        <i class="ti ti-device-floppy me-1"></i> Save Changes
+      </button>
+      <a href="?grade={{ selected_grade.id }}{% if selected_section %}&section={{ selected_section.id }}{% endif %}&month={{ selected_month }}&year={{ selected_year }}&edit_mode=0"
+         class="att-btn att-btn-ghost">
+        <i class="ti ti-eye me-1"></i> View Mode
+      </a>
+      {% else %}
+      <a href="?grade={{ selected_grade.id }}{% if selected_section %}&section={{ selected_section.id }}{% endif %}&month={{ selected_month }}&year={{ selected_year }}&edit_mode=1"
+         class="att-btn att-btn-primary">
+        <i class="ti ti-pencil me-1"></i> Edit Mode
+      </a>
+      {% endif %}
+      <button type="button" class="att-btn att-btn-ghost" data-bs-toggle="modal" data-bs-target="#monthlyHistoryModal"
+              style="color:var(--att-primary);border-color:var(--att-primary);">
+        <i class="ti ti-history me-1"></i> History{% if audit_logs %} ({{ audit_logs|length }}){% endif %}
+      </button>
       <a href="{% url 'attendance:export_monthly_excel' %}?grade={{ selected_grade.id }}{% if selected_section %}&section={{ selected_section.id }}{% endif %}&month={{ selected_month }}&year={{ selected_year }}" 
-         class="att-btn att-btn-ghost" style="color:var(--att-success);border-color:var(--att-success);padding:0.5rem 1rem;">
+         class="att-btn att-btn-ghost" style="color:var(--att-success);border-color:var(--att-success);">
         Export Excel
       </a>
+      <button type="button" class="att-btn att-btn-ghost" data-bs-toggle="collapse" data-bs-target="#markHolidayMonthly"
+              style="color:var(--att-warning);border-color:var(--att-warning);">
+        <i class="ti ti-calendar-off me-1"></i> Mark as Holiday
+      </button>
       <a href="{% url 'attendance:dashboard' %}" class="att-btn att-btn-ghost">
         Back
       </a>
@@ -80,6 +102,7 @@
         </select>
       </div>
 
+      <input type="hidden" name="edit_mode" value="{% if edit_mode %}1{% else %}0{% endif %}">
       <div class="col-auto ms-auto">
         <button type="submit" class="att-btn att-btn-primary" style="white-space:nowrap;">Filter</button>
       </div>
@@ -87,52 +110,63 @@
   </div>
 </div>
 
+<!-- Mark as Holiday (collapse) -->
+<div class="collapse" id="markHolidayMonthly">
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2">
+      <form method="POST" action="{% url 'attendance:holidays' %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="grade" value="{{ selected_grade.id }}">
+        <input type="hidden" name="section" value="{% if selected_section %}{{ selected_section.id }}{% endif %}">
+        <div class="col-auto">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Scope</label>
+          <div class="att-input" style="background:var(--att-bg);border:1px solid var(--att-input-border);padding:0.35rem 0.6rem;font-size:0.8rem;">
+            {% if selected_grade %}Grade {{ selected_grade.grade_name }}{% if selected_section %} - {{ selected_section.section }}{% endif %}{% else %}All classes{% endif %}
+          </div>
+        </div>
+        <div class="col-auto">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">From (BS)</label>
+          <div class="date-picker-wrap">
+            <input type="text" id="holiday_month_from" name="date_from" class="att-input"
+                   value="{{ selected_year }}-{% if selected_month < 10 %}0{% endif %}{{ selected_month }}-01"
+                   placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:150px;" required>
+          </div>
+        </div>
+        <div class="col-auto">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">To (BS)</label>
+          <div class="date-picker-wrap">
+            <input type="text" id="holiday_month_to" name="date_to" class="att-input"
+                   value="{{ selected_year }}-{% if selected_month < 10 %}0{% endif %}{{ selected_month }}-01"
+                   placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:150px;">
+          </div>
+        </div>
+        <div class="col">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Reason (optional)</label>
+          <input type="text" name="reason" class="att-input" maxlength="255" placeholder="e.g. SEE exam" style="width:100%;">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="att-btn att-btn-primary"
+                  onclick="return confirm('Mark these dates as holidays? Attendance will be excluded from all counts.');">
+            <i class="ti ti-calendar-off me-1"></i> Mark Holiday
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- Table Card -->
 <div class="card border-0 shadow-sm">
+  {% if edit_mode %}
+  <form id="monthlyMatrixForm" method="POST" action="{% url 'attendance:monthly_attendance_update' %}">
+    {% csrf_token %}
+    <input type="hidden" name="grade" value="{{ selected_grade.id }}">
+    <input type="hidden" name="section" value="{% if selected_section %}{{ selected_section.id }}{% endif %}">
+    <input type="hidden" name="month" value="{{ selected_month }}">
+    <input type="hidden" name="year" value="{{ selected_year }}">
+  {% endif %}
   <div class="table-responsive">
-    <!-- Edit Mode Toggle -->
-    <div class="d-flex mb-3 gap-2">
-      {% if not edit_mode %}
-      <form method="GET" action="" class="row g-2 align-items-center">
-        <div class="col-auto">
-          <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-            <i class="ti ti-pencil me-1"></i> Edit Mode
-          </button>
-        </div>
-        <div class="col-auto">
-          <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-            <i class="ti ti-check me-1"></i> View Mode
-          </button>
-        </div>
-      </form>
-      {% else %}
-      <form method="GET" action="" class="row g-2 align-items-center">
-        <div class="col-auto">
-          <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-            <i class="ti ti-check me-1"></i> View Mode
-          </button>
-        </div>
-        <div class="col-auto">
-          <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-            <i class="ti ti-pencil me-1"></i> Edit Mode
-          </button>
-        </div>
-      </form>
-      {% endif %}
-    </div>
-
-    {% if edit_mode %}
-    <!-- Save Changes Button -->
-    <div class="d-flex justify-content-end mb-3">
-      <form method="POST" action="{% url 'attendance:monthly_attendance_update' %}" class="d-inline">
-        {% csrf_token %}
-        <button type="submit" class="att-btn att-btn-primary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-          <i class="ti ti-save me-1"></i> Save Changes
-        </button>
-      </form>
-    </div>
-    {% endif %}
-
     <table class="table table-vcenter table-bordered table-sm card-table text-center align-middle" style="font-size: 0.8rem;">
       <thead>
         <tr class="bg-light">
@@ -143,14 +177,10 @@
           <th style="width: 55px;" class="bg-success-lt text-success">P</th>
           <th style="width: 55px;" class="bg-danger-lt text-danger">A</th>
           <th style="width: 55px;" class="bg-warning-lt text-warning">L</th>
-          <th style="width: 55px;" class="bg-primary-lt text-primary;{% if edit_mode %} background:#fff3cd;{% endif %}">% Rate</th>
+          <th style="width: 55px;" class="bg-primary-lt text-primary">% Rate</th>
           <!-- Days 1 to 32 -->
           {% for d in days_range %}
-          {% if edit_mode %}
-          <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal editable">{{ d }}</th>
-          {% else %}
           <th style="width: 26px; padding: 4px 2px;" class="text-muted font-weight-normal">{{ d }}</th>
-          {% endif %}
           {% endfor %}
         </tr>
       </thead>
@@ -176,21 +206,14 @@
           {% for day in row.day_matrix %}
           <td class="p-0 text-center {{ day.class }}">
             {% if edit_mode %}
-            <!-- Editable: show select dropdown for P/A/L/H -->
-            <form method="POST" action="{% url 'attendance:monthly_attendance_update' %}" class="d-inline">
-              {% csrf_token %}
-              <input type="hidden" name="student_reg_no" value="{{ row.student.reg_no }}">
-              <input type="hidden" name="date" value="{{ selected_bs_date_str|default:'' }}">
-              <input type="hidden" name="month" value="{{ selected_month }}">
-              <input type="hidden" name="year" value="{{ selected_year }}">
-              <input type="hidden" name="student_session_id" value="{{ row.student_session.id }}">
-              <select name="status_{{ row.student.reg_no }}" class="form-select form-select-sm d-inline-block w-auto" style="width:auto;">
-                <option value="P" {% if day.status == 'P' %}selected{% endif %}>Present</option>
-                <option value="A" {% if day.status == 'A' %}selected{% endif %}>Absent</option>
-                <option value="L" {% if day.status == 'L' %}selected{% endif %}>Late</option>
-                <option value="H" {% if day.status == 'H' %}selected{% endif %}>Holiday</option>
-              </select>
-            </form>
+            <select name="att_{{ row.student.reg_no }}_{{ forloop.counter }}"
+                    class="form-select form-select-sm text-center font-weight-bold border-0 p-0 shadow-none mx-auto"
+                    style="height:24px;width:34px;font-size:0.72rem;cursor:pointer;">
+              <option value="" {% if day.code == '' %}selected{% endif %}>-</option>
+              <option value="P" {% if day.code == 'P' %}selected{% endif %}>P</option>
+              <option value="A" {% if day.code == 'A' %}selected{% endif %}>A</option>
+              <option value="I" {% if day.code == 'I' %}selected{% endif %}>I</option>
+            </select>
             {% else %}
             {% if day.status == 'P' %}
               <span class="badge bg-success-lt text-success p-1">P</span>
@@ -217,5 +240,77 @@
       </tbody>
     </table>
   </div>
+  {% if edit_mode %}</form>{% endif %}
 </div>
+
+<!-- Attendance Change History Modal -->
+<div class="modal fade" id="monthlyHistoryModal" tabindex="-1" aria-labelledby="monthlyHistoryModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content" style="border-radius:10px;overflow:hidden;">
+      <div class="modal-header py-3 bg-white" style="border-bottom:1px solid var(--att-border);">
+        <h5 class="modal-title m-0" style="font-size:0.95rem;font-weight:700;color:var(--att-text-dark);" id="monthlyHistoryModalLabel">
+          Attendance Change History — {{ month_name }} {{ selected_year }}
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        {% if audit_logs %}
+        <div class="table-responsive">
+          <table class="table table-vcenter attendance-table" style="margin-bottom:0;">
+            <thead>
+              <tr>
+                <th>Changed At</th>
+                <th>Att. Date</th>
+                <th>Student</th>
+                <th>Changed By</th>
+                <th>Status Change</th>
+                <th>Remarks</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in audit_logs %}
+              <tr>
+                <td style="font-size:0.78rem;color:var(--att-text-muted);">{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                <td style="font-size:0.78rem;font-weight:600;">{{ log.attendance.date|date:"Y-m-d" }}</td>
+                <td style="font-weight:600;color:var(--att-text-dark);">{{ log.attendance.reg_no.name }}</td>
+                <td><span style="padding:2px 8px;border-radius:4px;background:var(--att-border);font-weight:600;font-size:0.78rem;color:var(--att-text-dark);">{{ log.updated_by.username|default:"—" }}</span></td>
+                <td>
+                  {% if log.previous_status != log.new_status %}
+                    <span class="badge-status" style="background:#fff5f5;color:#d63939;">{% if log.previous_status %}Present{% else %}Absent{% endif %}</span>
+                    &rarr;
+                    <span class="badge-status" style="background:#ebfbee;color:#2fb344;">{% if log.new_status %}Present{% else %}Absent{% endif %}</span>
+                  {% else %}
+                    <span style="font-size:0.8rem;color:var(--att-text-muted);">Unchanged</span>
+                  {% endif %}
+                </td>
+                <td style="font-size:0.8rem;color:var(--att-text-muted);">{{ log.new_remarks|default:log.previous_remarks|default:'-' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+          <i class="ti ti-history" style="font-size:2rem;opacity:0.4;"></i>
+          <p class="mt-2 mb-0">No attendance changes recorded for {{ month_name }} {{ selected_year }}.</p>
+        </div>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="att-btn att-btn-ghost" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    ["holiday_month_from", "holiday_month_to"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && typeof el.nepaliDatePicker === "function") {
+        el.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 20 });
+      }
+    });
+  });
+</script>
 {% endblock %}

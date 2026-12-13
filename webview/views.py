@@ -866,6 +866,7 @@ def parent_attendance(request):
         })
     
     from attendance.models import DailyAttendance
+    from attendance.views import get_holiday_dates, get_holiday_scopes, scope_is_holiday
 
     # View type: daily (default), monthly, or session
     view_type = request.GET.get('view', 'daily')
@@ -964,6 +965,10 @@ def parent_attendance(request):
                 is_present = rec.is_present
                 absent_informed = rec.absent_informed
                 remarks = rec.remarks or ""
+
+            # A holiday declared for this class means the day is not counted.
+            holiday_scopes = get_holiday_scopes(student.school, selected_date)
+            is_holiday = scope_is_holiday(holiday_scopes, ss.grade_id, ss.section_id)
             
             student_attendance.append({
                 'student': student,
@@ -973,6 +978,7 @@ def parent_attendance(request):
                 'is_present': is_present,
                 'absent_informed': absent_informed,
                 'remarks': remarks,
+                'is_holiday': is_holiday,
             })
         
         # Daily-specific context
@@ -1039,17 +1045,32 @@ def parent_attendance(request):
             ss = ss_qs.first()
             student_records = student_attendance_map.get(student.reg_no, {})
             
+            # Days declared as holidays for this class are excluded from counts.
+            holiday_dates = get_holiday_dates(
+                student.school, grade=ss.grade, section=ss.section,
+                start_ad=datetime_dates[0], end_ad=datetime_dates[-1],
+            ) if datetime_dates else set()
+
             # Count present/absent/informed days
             present_count = 0
             absent_count = 0
             informed_count = 0
-            total_days = len(datetime_dates)
+            total_days = len(datetime_dates) - len(holiday_dates)
             
             # Build day-by-day data for the template
             days_data = []
             for d in all_dates:
                 dt = d.to_datetime_date()
                 date_str = dt.strftime('%Y-%m-%d')
+                if dt in holiday_dates:
+                    days_data.append({
+                        'date': date_str,
+                        'day': d.day,
+                        'weekday': weekday_names[(dt.weekday() + 1) % 7],
+                        'status': 'holiday',
+                        'status_text': 'Holiday',
+                    })
+                    continue
                 rec = student_records.get(date_str)
                 if rec:
                     if rec.is_present:
@@ -1137,7 +1158,15 @@ def parent_attendance(request):
                 
             ss = ss_qs.first()
             student_records = attendance_records.filter(reg_no_id=student.reg_no)
-            
+
+            # Exclude class holidays from the session totals.
+            holiday_dates = get_holiday_dates(
+                student.school, grade=ss.grade, section=ss.section,
+                start_ad=session_start, end_ad=session_end,
+            )
+            if holiday_dates:
+                student_records = student_records.exclude(date__in=holiday_dates)
+
             present_count = student_records.filter(is_present=True).count()
             absent_count = student_records.filter(is_present=False).count()
             informed_count = student_records.filter(absent_informed=True).count()

@@ -35,6 +35,7 @@
     .status-pill.present {color: #0f5132; background: #d1f5e0;}
     .status-pill.absent {color: #842029; background: #fbdcdc;}
     .status-pill.informed {color: #7a4b00; background: #fff0d1;}
+    .status-pill.holiday {color: #5a4b00; background: #fff3cd;}
     .remarks-field {font-size: .78rem; color: #7f8c8d; margin-top: 6px;}
     .stat-row {display: flex; gap: 8px; margin-top: 4px;}
     .stat-box {flex: 1; text-align: center; background: #f8faf9; border-radius: 10px; padding: 8px 4px;}
@@ -53,6 +54,7 @@
     .day-cell.present {background: #d1f5e0; border-color: #b7ead0; color: #0f5132;}
     .day-cell.absent {background: #fbdcdc; border-color: #f4c4c4; color: #842029;}
     .day-cell.informed {background: #fff0d1; border-color: #f6dfae; color: #7a4b00;}
+    .day-cell.holiday {background: #fff3cd; border-color: #f6dfae; color: #5a4b00;}
     .legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .7rem; color: #6c757d;}
     .legend span {display: inline-flex; align-items: center; gap: 5px;}
     .legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
@@ -125,7 +127,9 @@
             <div class="attendance-item">
               <div class="d-flex justify-content-between align-items-center">
                 <span class="text-secondary small">Status</span>
-                {% if entry.is_present %}
+                {% if entry.is_holiday %}
+                  <span class="status-pill holiday"><i class="ti ti-calendar-off"></i>Holiday</span>
+                {% elif entry.is_present %}
                   <span class="status-pill present"><i class="ti ti-check"></i>Present</span>
                 {% elif entry.absent_informed %}
                   <span class="status-pill informed"><i class="ti ti-info-circle"></i>Absent (Informed)</span>
@@ -133,7 +137,7 @@
                   <span class="status-pill absent"><i class="ti ti-x"></i>Absent</span>
                 {% endif %}
               </div>
-              {% if entry.remarks %}<div class="remarks-field">Remarks: {{ entry.remarks }}</div>{% endif %}
+              {% if entry.remarks and not entry.is_holiday %}<div class="remarks-field">Remarks: {{ entry.remarks }}</div>{% endif %}
             </div>
 
           {% elif view_type == 'monthly' %}
@@ -161,6 +165,7 @@
                   <span><i style="background:#d1f5e0;border:1px solid #b7ead0"></i>Present</span>
                   <span><i style="background:#fbdcdc;border:1px solid #f4c4c4"></i>Absent</span>
                   <span><i style="background:#fff0d1;border:1px solid #f6dfae"></i>Informed</span>
+                  <span><i style="background:#fff3cd;border:1px solid #f6dfae"></i>Holiday</span>
                   <span><i style="background:#fff;border:1px solid #e7efed"></i>Not marked</span>
                 </div>
               </div>

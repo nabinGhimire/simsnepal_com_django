@@ -8,10 +8,17 @@
       <div class="text-muted" style="font-size:0.75rem;">
         BS {{ selected_bs_date_str }} (AD {{ selected_date }}) |
         {% if selected_grade %}Grade {{ selected_grade.grade_name }}{% else %}All Grades{% endif %}
+        {% if selected_is_holiday %}
+        <span class="badge-status ms-2" style="background:var(--att-warning);color:#000;">Holiday</span>
+        {% endif %}
       </div>
     </div>
 
     <div class="d-flex gap-2">
+      <button type="button" class="att-btn att-btn-ghost" data-bs-toggle="collapse" data-bs-target="#markHolidayDaily"
+              style="color:var(--att-warning);border-color:var(--att-warning);">
+        <i class="ti ti-calendar-off me-1"></i> Mark as Holiday
+      </button>
       <a href="{% url 'attendance:export_daily_excel' %}?date={{ selected_bs_date_str }}{% if selected_grade %}&grade={{ selected_grade.id }}{% endif %}{% if selected_section %}&section={{ selected_section.id }}{% endif %}"
          class="att-btn att-btn-ghost" style="color:var(--att-success);border-color:var(--att-success);padding:0.5rem 1rem;">
         Export Excel
@@ -41,6 +48,18 @@
           {% endfor %}
         </select>
       </div>
+      {% if sections %}
+      <div class="col-auto">
+        <label class="form-label small text-muted font-weight-bold m-0 me-1">Section:</label>
+        <select name="section" class="att-select" style="width:120px;" onchange="this.form.submit()">
+          <option value="">All</option>
+          {% for sec in sections %}
+          <option value="{{ sec.id }}" {% if selected_section.id == sec.id %}selected{% endif %}>Section {{ sec.section }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <input type="hidden" name="edit_mode" value="{% if edit_mode %}1{% else %}0{% endif %}">
       <div class="col-auto ms-auto">
         <button type="submit" class="att-btn att-btn-primary" style="white-space:nowrap;">
           Filter
@@ -50,45 +69,186 @@
   </div>
 </div>
 
+<!-- Mark as Holiday (collapse) -->
+<div class="collapse" id="markHolidayDaily">
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2">
+      <form method="POST" action="{% url 'attendance:holidays' %}" class="row g-2 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <input type="hidden" name="date_from" value="{{ selected_bs_date_str }}">
+        <input type="hidden" name="date_to" value="{{ selected_bs_date_str }}">
+        <input type="hidden" name="grade" value="{% if selected_grade %}{{ selected_grade.id }}{% endif %}">
+        <input type="hidden" name="section" value="{% if selected_section %}{{ selected_section.id }}{% endif %}">
+        <div class="col-auto">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Scope</label>
+          <div class="att-input" style="background:var(--att-bg);border:1px solid var(--att-input-border);padding:0.35rem 0.6rem;font-size:0.8rem;">
+            {% if selected_grade %}Grade {{ selected_grade.grade_name }}{% if selected_section %} - {{ selected_section.section }}{% endif %}{% else %}All classes{% endif %} · {{ selected_bs_date_str }} (BS)
+          </div>
+        </div>
+        <div class="col">
+          <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Reason (optional)</label>
+          <input type="text" name="reason" class="att-input" maxlength="255" placeholder="e.g. public holiday" style="width:100%;">
+        </div>
+        <div class="col-auto">
+          <button type="submit" class="att-btn att-btn-primary"
+                  onclick="return confirm('Mark this date as a holiday? Attendance will be excluded from all counts.');">
+            <i class="ti ti-calendar-off me-1"></i> Mark Holiday
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- Edit Mode Toggle -->
-<div class="d-flex mb-3 gap-2">
-  {% if not edit_mode %}
-  <form method="GET" action="" class="row g-2 align-items-center">
-    <div class="col-auto">
-      <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-        <i class="ti ti-pencil me-1"></i> Edit Mode
-      </button>
-    </div>
-    <div class="col-auto">
-      <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-        <i class="ti ti-check me-1"></i> View Mode
-      </button>
-    </div>
-  </form>
+<div class="d-flex mb-3 gap-2 align-items-center flex-wrap">
+  {% if edit_mode %}
+  <a href="?date={{ selected_bs_date_str }}{% if selected_grade %}&grade={{ selected_grade.id }}{% endif %}{% if selected_section %}&section={{ selected_section.id }}{% endif %}&edit_mode=0"
+     class="att-btn att-btn-ghost" style="white-space:nowrap;padding:0.3rem 0.7rem;">
+    <i class="ti ti-eye me-1"></i> View Mode
+  </a>
+  <span class="text-muted" style="font-size:0.78rem;">
+    <i class="ti ti-info-circle me-1"></i>Update a single student, or bulk-fill a whole class across a date range.
+  </span>
   {% else %}
-  <form method="GET" action="" class="row g-2 align-items-center">
-    <div class="col-auto">
-      <button type="submit" name="edit_mode" value="0" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-        <i class="ti ti-check me-1"></i> View Mode
-      </button>
-    </div>
-    <div class="col-auto">
-      <button type="submit" name="edit_mode" value="1" class="att-btn att-btn-secondary" style="white-space:nowrap;padding:0.25rem 0.5rem;">
-        <i class="ti ti-pencil me-1"></i> Edit Mode
-      </button>
-    </div>
-  </form>
+  <a href="?date={{ selected_bs_date_str }}{% if selected_grade %}&grade={{ selected_grade.id }}{% endif %}{% if selected_section %}&section={{ selected_section.id }}{% endif %}&edit_mode=1"
+     class="att-btn att-btn-primary" style="white-space:nowrap;padding:0.35rem 0.9rem;">
+    <i class="ti ti-pencil me-1"></i> Edit Mode
+  </a>
   {% endif %}
 </div>
 
-<!-- Edit Mode Form for Daily Attendance Updates -->
 {% if edit_mode %}
-<form method="POST" action="{% url 'attendance:daily_attendance_update' %}" id="dailyAttendanceForm" class="d-none">
-  {% csrf_token %}
-  <input type="hidden" name="date" value="{{ selected_bs_date_str }}">
-  <input type="hidden" name="grade" value="{% if selected_grade %}{{ selected_grade.id }}{% else %}{% endif %}">
-  <input type="hidden" name="section" value="{{ selected_section.id if selected_section else '' }}">
-</form>
+<div class="row g-3 mb-3">
+  <!-- Feature 2: Per-Student Update -->
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2 border-bottom">
+        <h6 class="m-0 font-weight-bold" style="color:var(--att-primary);font-size:0.85rem;">
+          <i class="ti ti-user-edit me-1"></i> Per-Student Update — {{ selected_bs_date_str }}
+        </h6>
+      </div>
+      <div class="card-body py-2">
+        {% if not selected_grade %}
+        <div class="text-muted text-center py-4" style="font-size:0.8rem;">
+          Select a <strong>Grade</strong> (and optional Section) in the filter above to edit individual students.
+        </div>
+        {% elif not edit_rows %}
+        <div class="text-muted text-center py-4" style="font-size:0.8rem;">
+          No active students found for this class.
+        </div>
+        {% else %}
+        <div class="table-responsive" style="max-height:430px;overflow:auto;">
+          <table class="table table-sm table-hover table-vcenter" style="margin-bottom:0;">
+            <thead>
+              <tr>
+                <th style="font-size:0.72rem;">Student</th>
+                <th style="font-size:0.72rem;" class="text-center">Current</th>
+                <th style="font-size:0.72rem;">Set Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in edit_rows %}
+              <tr>
+                <td>
+                  <div style="font-size:0.8rem;font-weight:600;color:var(--att-text-dark);">{{ r.student.name }}</div>
+                  <div class="text-muted" style="font-size:0.68rem;">
+                    {{ r.student.reg_no }}{% if r.ss.section %} · Sec {{ r.ss.section.section }}{% endif %}{% if r.ss.roll_no %} · Roll {{ r.ss.roll_no }}{% endif %}
+                  </div>
+                </td>
+                <td class="text-center">
+                  {% if r.code == 'P' %}<span class="badge-status" style="background:#ebfbee;color:#2fb344;">P</span>
+                  {% elif r.code == 'I' %}<span class="badge-status" style="background:#fff9db;color:#e67700;">I</span>
+                  {% elif r.code == 'A' %}<span class="badge-status" style="background:#fff0f0;color:#d63939;">A</span>
+                  {% else %}<span class="text-muted">—</span>{% endif %}
+                </td>
+                <td>
+                  <form method="POST" action="{% url 'attendance:daily_attendance_update' %}" class="d-flex gap-1 align-items-center">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="single">
+                    <input type="hidden" name="student_reg_no" value="{{ r.student.reg_no }}">
+                    <input type="hidden" name="date" value="{{ selected_bs_date_str }}">
+                    <input type="hidden" name="grade" value="{% if selected_grade %}{{ selected_grade.id }}{% endif %}">
+                    <input type="hidden" name="section" value="{% if selected_section %}{{ selected_section.id }}{% endif %}">
+                    <select name="status" class="att-select" required style="width:96px;padding:0.2rem 0.4rem;font-size:0.75rem;">
+                      <option value="">--</option>
+                      <option value="P" {% if r.code == 'P' %}selected{% endif %}>Present</option>
+                      <option value="A" {% if r.code == 'A' %}selected{% endif %}>Absent</option>
+                      <option value="I" {% if r.code == 'I' %}selected{% endif %}>Informed</option>
+                    </select>
+                    <button type="submit" class="att-btn att-btn-primary" style="padding:0.25rem 0.55rem;font-size:0.72rem;">Save</button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 1: Bulk Update (Date Range) -->
+  <div class="col-lg-6">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2 border-bottom">
+        <h6 class="m-0 font-weight-bold" style="color:var(--att-primary);font-size:0.85rem;">
+          <i class="ti ti-stack-2 me-1"></i> Bulk Update (Date Range)
+        </h6>
+      </div>
+      <div class="card-body py-2">
+        <form method="POST" action="{% url 'attendance:daily_attendance_update' %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="bulk">
+          <input type="hidden" name="grade" value="{% if selected_grade %}{{ selected_grade.id }}{% endif %}">
+          <input type="hidden" name="section" value="{% if selected_section %}{{ selected_section.id }}{% endif %}">
+          <p class="text-muted mb-2" style="font-size:0.75rem;">
+            Fills attendance for
+            <strong>{% if selected_grade %}Grade {{ selected_grade.grade_name }}{% if selected_section %}-{{ selected_section.section }}{% endif %}{% else %}— select a Grade above —{% endif %}</strong>
+            across every day in the range below.
+          </p>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Start Date (BS)</label>
+              <div class="date-picker-wrap">
+                <input type="text" id="bulk_start_date" name="start_date" class="att-input" value="{{ selected_bs_date_str }}"
+                       placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:100%;" />
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">End Date (BS)</label>
+              <div class="date-picker-wrap">
+                <input type="text" id="bulk_end_date" name="end_date" class="att-input" value="{{ selected_bs_date_str }}"
+                       placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:100%;" />
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Status</label>
+              <select name="bulk_status" class="att-select" style="width:100%;">
+                <option value="P">Present</option>
+                <option value="A">Absent</option>
+                <option value="I">Informed Absent</option>
+              </select>
+            </div>
+            <div class="col-6 d-flex align-items-end">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="skip_saturdays" id="skip_saturdays" checked>
+                <label class="form-check-label" for="skip_saturdays" style="font-size:0.78rem;">Skip Saturdays</label>
+              </div>
+            </div>
+            <div class="col-12 text-end mt-2">
+              <button type="submit" class="att-btn att-btn-primary" {% if not selected_grade %}disabled{% endif %}>
+                <i class="ti ti-device-floppy me-1"></i> Apply to Class
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 {% endif %}
 
 <!-- Summary Stats -->
@@ -225,17 +385,21 @@
             {% endif %}
           </td>
           <td class="text-center">
-            {% if c.is_taken %}
+            {% if c.is_holiday %}
+              <span class="badge-status" style="background:var(--att-warning);color:#000;">Holiday</span>
+            {% elif c.is_taken %}
               <span class="badge-status" style="background:#ebfbee;color:#2fb344;">Taken</span>
             {% else %}
               <span class="badge-status" style="background:#fff9db;color:#e67700;">Pending</span>
             {% endif %}
           </td>
           <td class="text-end d-print-none">
+            {% if not c.is_holiday %}
             <a href="{% url 'attendance:dashboard' %}?grade={{ c.grade.id }}{% if c.section %}&section={{ c.section.id }}{% endif %}&date={{ selected_bs_date_str }}"
                class="att-btn att-btn-ghost" style="font-size:0.78rem;padding:0.4rem 0.8rem;">
               {% if c.is_taken %}View{% else %}Take{% endif %}
             </a>
+            {% endif %}
           </td>
         </tr>
         {% empty %}
@@ -263,6 +427,13 @@
         }
       });
     }
+
+    ["bulk_start_date", "bulk_end_date"].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && typeof el.nepaliDatePicker === "function") {
+        el.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 20 });
+      }
+    });
   });
 </script>
 {% endblock %}

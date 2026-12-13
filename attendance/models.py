@@ -46,6 +46,67 @@ class AttendanceAuditLog(models.Model):
         return f"Audit: {self.attendance.reg_no} changed by {self.updated_by} on {self.created_at}"
 
 
+class AttendanceHoliday(models.Model):
+    """A holiday that applies to attendance for a school.
+
+    A holiday can be scoped to the whole school (grade & section null),
+    to a specific grade (section null), or to a single section of a grade.
+    This makes holidays dynamic per class: one class can run normally while
+    another (e.g. Grade 10 during SEE) is on holiday. Attendance rows on a
+    holiday are kept for audit but excluded from all counts.
+    """
+
+    school = models.ForeignKey(
+        SchoolBranch, on_delete=models.CASCADE,
+        related_name='attendance_holidays'
+    )
+    grade = models.ForeignKey(
+        SchoolGrade, on_delete=models.CASCADE,
+        blank=True, null=True, related_name='attendance_holidays'
+    )
+    section = models.ForeignKey(
+        Section, on_delete=models.CASCADE,
+        blank=True, null=True, related_name='attendance_holidays'
+    )
+
+    date_from = models.DateField()
+    date_to = models.DateField()
+    nepali_date_from = NepaliDateField(blank=True, null=True)
+    nepali_date_to = NepaliDateField(blank=True, null=True)
+
+    reason = models.CharField(max_length=255, blank=True, null=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name='attendance_holidays_created'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date_from']
+
+    def __str__(self):
+        if self.grade_id:
+            scope = f"Grade {self.grade.grade_name}"
+            if self.section_id:
+                scope += f" - Section {self.section.section}"
+        else:
+            scope = "All classes"
+        return f"{self.date_from} → {self.date_to} : {scope}"
+
+    @property
+    def scope_label(self):
+        if self.grade_id:
+            label = f"Grade {self.grade.grade_name}"
+            if self.section_id:
+                label += f" - {self.section.section}"
+            return label
+        return "All classes"
+
+    @property
+    def day_count(self):
+        return (self.date_to - self.date_from).days + 1
+
+
 class AttendanceSettings(models.Model):
     """Per-school attendance configuration."""
 

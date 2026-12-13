@@ -1,4 +1,5 @@
 from django.shortcuts import render, get_object_or_404, redirect
+from django.urls import reverse
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse
@@ -13,7 +14,7 @@ from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 
 from sms.models import Student, SchoolGrade, Section, StudentSession, Subject, SchoolBranch, EduSession, BranchUser, GradeLevel
-from .models import DailyAttendance, AttendanceAuditLog
+from .models import DailyAttendance, AttendanceAuditLog, AttendanceHoliday
 import nepali_datetime
 
 NEPALI_MONTHS = [
@@ -96,6 +97,71 @@ def get_current_session(request):
         if sess:
             return sess
     return EduSession.objects.filter(status=True).order_by('-year').first()
+
+
+def get_holiday_scopes(school, ad_date):
+    """Return the list of (grade_id, section_id) scopes on holiday for a date.
+
+    A scope of (None, None) means the whole school; (grade_id, None) means the
+    whole grade; (grade_id, section_id) means a single section. Used to test a
+    single date cheaply in one query.
+    """
+    if not school:
+        return []
+    return list(
+        AttendanceHoliday.objects.filter(
+            school=school, date_from__lte=ad_date, date_to__gte=ad_date
+        ).values_list('grade_id', 'section_id')
+    )
+
+
+def scope_is_holiday(holiday_scopes, grade_id, section_id):
+    """Return True if (grade_id, section_id) is covered by any holiday scope."""
+    for h_grade, h_section in holiday_scopes:
+        if (h_grade is None or h_grade == grade_id) and (h_section is None or h_section == section_id):
+            return True
+    return False
+
+
+def get_holiday_dates(school, grade=None, section=None, start_ad=None, end_ad=None):
+    """Return the set of AD dates that are holidays for a class scope.
+
+    A holiday applies when its grade scope is empty (all grades) or matches the
+    requested grade, and its section scope is empty (all sections) or matches the
+    requested section. When no grade is requested (school-wide aggregate), only
+    school-wide holidays (grade is null) apply; when no section is requested,
+    only section-less holidays apply.
+    """
+    if not school:
+        return set()
+    qs = AttendanceHoliday.objects.filter(school=school)
+    if start_ad is not None:
+        qs = qs.filter(date_to__gte=start_ad)
+    if end_ad is not None:
+        qs = qs.filter(date_from__lte=end_ad)
+
+    if grade is not None:
+        qs = qs.filter(Q(grade__isnull=True) | Q(grade=grade))
+        if section is not None:
+            qs = qs.filter(Q(section__isnull=True) | Q(section=section))
+        else:
+            qs = qs.filter(section__isnull=True)
+    else:
+        qs = qs.filter(grade__isnull=True)
+
+    dates = set()
+    for h in qs:
+        d = h.date_from
+        e = h.date_to
+        if start_ad is not None and d < start_ad:
+            d = start_ad
+        if end_ad is not None and e > end_ad:
+            e = end_ad
+        cur = d
+        while cur <= e:
+            dates.add(cur)
+            cur += timedelta(days=1)
+    return dates
 
 
 @login_required
@@ -235,6 +301,12 @@ def attendance_dashboard(request):
 
     cards_data = []
     cards_by_level = []
+    holiday_scopes = get_holiday_scopes(school, selected_date)
+    selected_is_holiday = scope_is_holiday(
+        holiday_scopes,
+        selected_grade.id if selected_grade else None,
+        selected_section.id if selected_section else None,
+    ) if holiday_scopes else False
     overall_summary = {
         'total_enrolled': 0,
         'evaluated_students': 0,
@@ -287,7 +359,7 @@ def attendance_dashboard(request):
                     if not sec_stds:
                         continue
                     sec_atts = [a for a in all_today_att if a.grade_id == grade.id and a.section_id == sec.id]
-                    card = build_card_dict(grade, sec, sec_stds, sec_atts)
+                    card = build_card_dict(grade, sec, sec_stds, sec_atts, scope_is_holiday(holiday_scopes, grade.id, sec.id))
                     cards_data.append(card)
 
                     chart_class_names.append(f"{grade.grade_name}-{sec.section}")
@@ -309,7 +381,7 @@ def attendance_dashboard(request):
                 if not sec_stds:
                     continue
                 sec_atts = [a for a in all_today_att if a.grade_id == grade.id]
-                card = build_card_dict(grade, None, sec_stds, sec_atts)
+                card = build_card_dict(grade, None, sec_stds, sec_atts, scope_is_holiday(holiday_scopes, grade.id, None))
                 cards_data.append(card)
 
                 chart_class_names.append(f"{grade.grade_name}")
@@ -334,6 +406,9 @@ def attendance_dashboard(request):
             })
 
         for c in cards_data:
+            if c['is_holiday']:
+                # Holiday classes are shown in the grid but excluded from totals.
+                continue
             overall_summary['total_sections'] += 1
             overall_summary['total_enrolled'] += c['total_students']
             overall_summary['total_boys'] += c['total_boys']
@@ -495,7 +570,17 @@ def attendance_dashboard(request):
     else:
         grade_summary['percentage'] = 0
 
+    grade_summary['is_holiday'] = False
+    if selected_is_holiday:
+        # The selected class is on holiday: nothing is scored for this day.
+        grade_summary.update({
+            'present': 0, 'absent': 0, 'informed_absent': 0, 'uninformed_absent': 0,
+            'boys_present': 0, 'girls_present': 0, 'boys_absent': 0, 'girls_absent': 0,
+            'percentage': 0, 'is_holiday': True,
+        })
+
     context['grade_summary'] = grade_summary
+    context['selected_is_holiday'] = selected_is_holiday
     
     return render(request, 'attendance/dashboard.html', context)
 
@@ -575,6 +660,24 @@ def daily_report(request):
         all_active_ss = all_active_ss.filter(section=selected_section)
         all_day_att = all_day_att.filter(section=selected_section)
 
+    sections = Section.objects.filter(grade=selected_grade).order_by('section') if selected_grade else []
+
+    edit_rows = []
+    if selected_grade and request.GET.get('edit_mode') == '1':
+        att_by_reg = {}
+        for a in all_day_att:
+            if a.subject_id is None:
+                att_by_reg[a.reg_no_id] = a
+        for ss in all_active_ss.order_by('section__section', 'roll_no', 'student__name'):
+            rec = att_by_reg.get(ss.student.reg_no)
+            if rec:
+                code = 'P' if rec.is_present else ('I' if rec.absent_informed else 'A')
+            else:
+                code = ''
+            edit_rows.append({'ss': ss, 'student': ss.student, 'code': code})
+
+    holiday_scopes = get_holiday_scopes(school, selected_date)
+
     class_summaries = []
     for g in grades:
         g_secs = Section.objects.filter(grade=g)
@@ -584,38 +687,47 @@ def daily_report(request):
                 if not stds:
                     continue
                 atts = [a for a in all_day_att if a.grade_id == g.id and a.section_id == sec.id]
-                class_summaries.append(build_card_dict(g, sec, stds, atts))
+                class_summaries.append(build_card_dict(g, sec, stds, atts, scope_is_holiday(holiday_scopes, g.id, sec.id)))
         else:
             stds = [s for s in all_active_ss if s.grade_id == g.id]
             if not stds:
                 continue
             atts = [a for a in all_day_att if a.grade_id == g.id]
-            class_summaries.append(build_card_dict(g, None, stds, atts))
+            class_summaries.append(build_card_dict(g, None, stds, atts, scope_is_holiday(holiday_scopes, g.id, None)))
 
-    total_stds = sum(c['total_students'] for c in class_summaries)
-    total_present = sum(c['present_total'] for c in class_summaries)
-    total_absent = sum(c['absent_total'] for c in class_summaries)
-    total_recorded = sum(c['total_students'] for c in class_summaries if c['is_taken'])
+    # Holiday classes are kept visible in the table but excluded from every total.
+    counted = [c for c in class_summaries if not c['is_holiday']]
+
+    total_stds = sum(c['total_students'] for c in counted)
+    total_present = sum(c['present_total'] for c in counted)
+    total_absent = sum(c['absent_total'] for c in counted)
+    total_recorded = sum(c['total_students'] for c in counted if c['is_taken'])
     total_pending = total_stds - total_recorded
     pct = round((total_present / total_stds * 100), 1) if total_stds > 0 else 0
     recorded_pct = round((total_recorded / total_stds * 100), 1) if total_stds > 0 else 0
 
-    total_boys = sum(c['total_boys'] for c in class_summaries)
-    total_girls = sum(c['total_girls'] for c in class_summaries)
-    recorded_boys = sum(c['total_boys'] for c in class_summaries if c['is_taken'])
-    recorded_girls = sum(c['total_girls'] for c in class_summaries if c['is_taken'])
-    present_boys = sum(c['present_boys'] for c in class_summaries)
-    present_girls = sum(c['present_girls'] for c in class_summaries)
-    absent_boys = sum(c['absent_boys'] for c in class_summaries)
-    absent_girls = sum(c['absent_girls'] for c in class_summaries)
-    total_informed_absent = sum(c['informed_absent'] for c in class_summaries)
-    total_uninformed_absent = sum(c['uninformed_absent'] for c in class_summaries)
+    total_boys = sum(c['total_boys'] for c in counted)
+    total_girls = sum(c['total_girls'] for c in counted)
+    recorded_boys = sum(c['total_boys'] for c in counted if c['is_taken'])
+    recorded_girls = sum(c['total_girls'] for c in counted if c['is_taken'])
+    present_boys = sum(c['present_boys'] for c in counted)
+    present_girls = sum(c['present_girls'] for c in counted)
+    absent_boys = sum(c['absent_boys'] for c in counted)
+    absent_girls = sum(c['absent_girls'] for c in counted)
+    total_informed_absent = sum(c['informed_absent'] for c in counted)
+    total_uninformed_absent = sum(c['uninformed_absent'] for c in counted)
     pending_boys = total_boys - recorded_boys
     pending_girls = total_girls - recorded_girls
-    informed_absent_boys = sum(c['informed_absent_boys'] for c in class_summaries)
-    informed_absent_girls = sum(c['informed_absent_girls'] for c in class_summaries)
-    uninformed_absent_boys = sum(c['uninformed_absent_boys'] for c in class_summaries)
-    uninformed_absent_girls = sum(c['uninformed_absent_girls'] for c in class_summaries)
+    informed_absent_boys = sum(c['informed_absent_boys'] for c in counted)
+    informed_absent_girls = sum(c['informed_absent_girls'] for c in counted)
+    uninformed_absent_boys = sum(c['uninformed_absent_boys'] for c in counted)
+    uninformed_absent_girls = sum(c['uninformed_absent_girls'] for c in counted)
+
+    selected_is_holiday = scope_is_holiday(
+        holiday_scopes,
+        selected_grade.id if selected_grade else None,
+        selected_section.id if selected_section else None,
+    ) if holiday_scopes else False
 
     context = {
         'school': school,
@@ -625,6 +737,10 @@ def daily_report(request):
         'nav_grades': grades,
         'selected_grade': selected_grade,
         'selected_section': selected_section,
+        'sections': sections,
+        'edit_rows': edit_rows,
+        'edit_mode': request.GET.get('edit_mode') == '1',
+        'selected_is_holiday': selected_is_holiday,
         'selected_date': selected_date.isoformat(),
         'selected_bs_date_str': selected_bs_date_str,
         'class_summaries': class_summaries,
@@ -794,6 +910,7 @@ def monthly_report(request):
 
     student_rows = []
     total_recorded_days = 0
+    audit_logs = []
 
     if selected_grade:
         ss_query = StudentSession.objects.filter(
@@ -818,7 +935,21 @@ def monthly_report(request):
         if selected_section:
             att_query = att_query.filter(section=selected_section)
 
-        taken_days = sorted(list(set(att.nepali_date.day for att in att_query if att.nepali_date)))
+        # Holiday days for this class are kept in the matrix but never counted.
+        holiday_dates = get_holiday_dates(school, selected_grade, selected_section, start_ad, end_ad)
+        holiday_days = set()
+        for d in range(1, 33):
+            try:
+                bs_d = nepali_datetime.date(selected_year, selected_month, d)
+            except Exception:
+                break
+            if bs_d.to_datetime_date() in holiday_dates:
+                holiday_days.add(d)
+
+        taken_days = sorted(list(set(
+            att.nepali_date.day for att in att_query
+            if att.nepali_date and att.date not in holiday_dates
+        )))
         total_recorded_days = len(taken_days)
 
         att_map = {}
@@ -834,24 +965,27 @@ def monthly_report(request):
             student = ss.student
             std_att = att_map.get(student.reg_no, {})
             
-            present_cnt = sum(1 for d in std_att.values() if d.is_present)
-            absent_cnt = sum(1 for d in std_att.values() if not d.is_present)
-            informed_cnt = sum(1 for d in std_att.values() if not d.is_present and d.absent_informed)
+            present_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and d.is_present)
+            absent_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and not d.is_present)
+            informed_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and not d.is_present and d.absent_informed)
 
             percentage = round((present_cnt / total_recorded_days * 100), 1) if total_recorded_days > 0 else 0
 
             day_matrix = []
             for d in range(1, 33):
+                if d in holiday_days:
+                    day_matrix.append({'status': 'H', 'code': 'H', 'class': 'table-secondary text-muted font-weight-bold'})
+                    continue
                 rec = std_att.get(d)
                 if rec:
                     if rec.is_present:
-                        day_matrix.append({'status': 'P', 'class': 'table-success font-weight-bold text-success'})
+                        day_matrix.append({'status': 'P', 'code': 'P', 'class': 'table-success font-weight-bold text-success'})
                     elif rec.absent_informed:
-                        day_matrix.append({'status': 'L', 'class': 'table-warning font-weight-bold text-warning'})
+                        day_matrix.append({'status': 'L', 'code': 'I', 'class': 'table-warning font-weight-bold text-warning'})
                     else:
-                        day_matrix.append({'status': 'A', 'class': 'table-danger font-weight-bold text-danger'})
+                        day_matrix.append({'status': 'A', 'code': 'A', 'class': 'table-danger font-weight-bold text-danger'})
                 else:
-                    day_matrix.append({'status': '-', 'class': 'text-muted'})
+                    day_matrix.append({'status': '-', 'code': '', 'class': 'text-muted'})
 
             student_rows.append({
                 'student_session': ss,
@@ -862,6 +996,16 @@ def monthly_report(request):
                 'percentage': percentage,
                 'day_matrix': day_matrix,
             })
+
+        # Modification history for this grade/section/month.
+        audit_qs = AttendanceAuditLog.objects.filter(
+            attendance__grade=selected_grade,
+            attendance__session=current_session,
+            attendance__date__range=(start_ad, end_ad),
+        ).select_related('attendance', 'attendance__reg_no', 'updated_by')
+        if selected_section:
+            audit_qs = audit_qs.filter(attendance__section=selected_section)
+        audit_logs = list(audit_qs.order_by('-created_at')[:200])
 
     context = {
         'school': school,
@@ -879,7 +1023,10 @@ def monthly_report(request):
         'years_list': [2085, 2084, 2083, 2082, 2081, 2080],
         'student_rows': student_rows,
         'taken_days_count': total_recorded_days,
+        'holiday_days': sorted(holiday_days) if selected_grade else [],
         'days_range': list(range(1, 33)),
+        'edit_mode': request.GET.get('edit_mode') == '1',
+        'audit_logs': audit_logs,
         'is_report': True,
     }
     return render(request, 'attendance/monthly_report.html', context)
@@ -939,6 +1086,8 @@ def yearly_report(request):
 
         student_sessions = list(ss_query.order_by('section__section', 'roll_no', 'student__name'))
 
+        holiday_dates = get_holiday_dates(school, selected_grade, selected_section)
+
         monthly_data = {}
         for m in range(1, 13):
             start_ad, end_ad = get_nepali_month_ad_range(selected_year, m)
@@ -950,7 +1099,7 @@ def yearly_report(request):
             if selected_section:
                 m_att = m_att.filter(section=selected_section)
 
-            rec_days = len(set(a.date for a in m_att))
+            rec_days = len(set(a.date for a in m_att if a.date not in holiday_dates))
             monthly_data[m] = {
                 'records': list(m_att),
                 'rec_days': rec_days
@@ -965,7 +1114,7 @@ def yearly_report(request):
 
             for m in range(1, 13):
                 m_info = monthly_data[m]
-                m_recs = [a for a in m_info['records'] if a.reg_no_id == student.reg_no]
+                m_recs = [a for a in m_info['records'] if a.reg_no_id == student.reg_no and a.date not in holiday_dates]
                 p_cnt = sum(1 for a in m_recs if a.is_present)
                 a_cnt = sum(1 for a in m_recs if not a.is_present)
                 
@@ -1042,6 +1191,11 @@ def export_daily_excel(request):
         cell.fill = header_fill
 
     att_records = DailyAttendance.objects.filter(date=selected_date, session=current_session).select_related('reg_no', 'grade', 'section', 'taken_by')
+
+    # Skip classes whose day is a holiday (kept in data, but never counted/reported).
+    holiday_scopes = get_holiday_scopes(school, selected_date)
+    if holiday_scopes:
+        att_records = [a for a in att_records if not scope_is_holiday(holiday_scopes, a.grade_id, a.section_id)]
 
     row_num = 5
     for a in att_records:
@@ -1133,7 +1287,20 @@ def export_monthly_excel(request):
     if selected_section:
         att_query = att_query.filter(section=selected_section)
 
-    taken_days = sorted(list(set(att.nepali_date.day for att in att_query if att.nepali_date)))
+    holiday_dates = get_holiday_dates(school, selected_grade, selected_section, start_ad, end_ad)
+    holiday_days = set()
+    for d in range(1, 33):
+        try:
+            bs_d = nepali_datetime.date(selected_year, selected_month, d)
+        except Exception:
+            break
+        if bs_d.to_datetime_date() in holiday_dates:
+            holiday_days.add(d)
+
+    taken_days = sorted(list(set(
+        att.nepali_date.day for att in att_query
+        if att.nepali_date and att.date not in holiday_dates
+    )))
     total_recorded_days = len(taken_days)
 
     att_map = {}
@@ -1150,9 +1317,9 @@ def export_monthly_excel(request):
         student = ss.student
         std_att = att_map.get(student.reg_no, {})
         
-        p_cnt = sum(1 for d in std_att.values() if d.is_present)
-        a_cnt = sum(1 for d in std_att.values() if not d.is_present)
-        l_cnt = sum(1 for d in std_att.values() if not d.is_present and d.absent_informed)
+        p_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and d.is_present)
+        a_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and not d.is_present)
+        l_cnt = sum(1 for dn, d in std_att.items() if dn not in holiday_days and not d.is_present and d.absent_informed)
         pct = round((p_cnt / total_recorded_days * 100), 1) if total_recorded_days > 0 else 0
 
         ws.cell(row=row_num, column=1, value=ss.roll_no).alignment = Alignment(horizontal='center')
@@ -1167,6 +1334,9 @@ def export_monthly_excel(request):
             col_idx = 7 + day
             cell = ws.cell(row=row_num, column=col_idx)
             cell.alignment = Alignment(horizontal='center')
+            if day in holiday_days:
+                cell.value = 'H'
+                continue
             rec = std_att.get(day)
             if rec:
                 if rec.is_present:
@@ -1289,12 +1459,13 @@ def export_yearly_excel(request):
 
     monthly_data = {}
     total_recorded_year_days = 0
+    holiday_dates = get_holiday_dates(school, selected_grade, selected_section)
     for m in range(1, 13):
         start_ad, end_ad = get_nepali_month_ad_range(selected_year, m)
         m_att = DailyAttendance.objects.filter(grade=selected_grade, session=current_session, date__range=(start_ad, end_ad))
         if selected_section:
             m_att = m_att.filter(section=selected_section)
-        rec_days = len(set(a.date for a in m_att))
+        rec_days = len(set(a.date for a in m_att if a.date not in holiday_dates))
         monthly_data[m] = {'records': list(m_att), 'rec_days': rec_days}
         total_recorded_year_days += rec_days
 
@@ -1311,7 +1482,7 @@ def export_yearly_excel(request):
 
         for m in range(1, 13):
             m_info = monthly_data[m]
-            m_recs = [a for a in m_info['records'] if a.reg_no_id == student.reg_no]
+            m_recs = [a for a in m_info['records'] if a.reg_no_id == student.reg_no and a.date not in holiday_dates]
             p_cnt = sum(1 for a in m_recs if a.is_present)
             a_cnt = sum(1 for a in m_recs if not a.is_present)
 
@@ -1345,10 +1516,38 @@ def export_yearly_excel(request):
     return response
 
 
-def build_card_dict(grade, section, std_sessions, att_records):
+def build_card_dict(grade, section, std_sessions, att_records, is_holiday=False):
     total_students = len(std_sessions)
     total_boys = sum(1 for s in std_sessions if s.student.gender is True)
     total_girls = sum(1 for s in std_sessions if s.student.gender is False)
+
+    # A holiday day does not count: attendance rows are kept for audit but the
+    # class is shown as a holiday instead of scored.
+    if is_holiday:
+        return {
+            'grade': grade,
+            'section': section,
+            'total_students': total_students,
+            'total_boys': total_boys,
+            'total_girls': total_girls,
+            'is_taken': False,
+            'is_holiday': True,
+            'taken_by': None,
+            'subject': None,
+            'present_total': 0,
+            'absent_total': 0,
+            'informed_absent': 0,
+            'uninformed_absent': 0,
+            'present_boys': 0,
+            'absent_boys': 0,
+            'informed_absent_boys': 0,
+            'uninformed_absent_boys': 0,
+            'present_girls': 0,
+            'absent_girls': 0,
+            'informed_absent_girls': 0,
+            'uninformed_absent_girls': 0,
+            'percentage': 0,
+        }
 
     is_taken = len(att_records) > 0
     taken_by = att_records[0].taken_by if is_taken else None
@@ -1378,6 +1577,7 @@ def build_card_dict(grade, section, std_sessions, att_records):
         'total_boys': total_boys,
         'total_girls': total_girls,
         'is_taken': is_taken,
+        'is_holiday': False,
         'taken_by': taken_by,
         'subject': subject,
         'present_total': present_total,
@@ -1826,108 +2026,172 @@ def attendance_settings(request):
 
 @login_required
 def daily_attendance_update(request):
-    """Admin endpoint to update daily attendance status for specific students."""
+    """Update daily attendance.
+
+    action=single : set one student's status for one date.
+    action=bulk   : fill a whole class across an AD/BS date range.
+    """
     school = get_current_school(request)
     current_session = get_current_session(request)
+
+    if request.method != 'POST':
+        return redirect('attendance:daily_report')
 
     if not school:
         messages.error(request, 'No school found for your account.')
         return redirect('attendance:dashboard')
 
-    if request.method == 'POST':
-        student_reg_no = request.POST.get('student_reg_no')
-        status = request.POST.get('status')  # P, A, L, or H
-        date_str = request.POST.get('date')
-        grade_id = request.POST.get('grade')
-        section_id = request.POST.get('section')
+    action = request.POST.get('action', 'single')
+    grade_id = request.POST.get('grade')
+    section_id = request.POST.get('section')
+    grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else None
+    section = Section.objects.filter(id=section_id).first() if section_id else None
 
-        if not all([student_reg_no, status, date_str]):
-            messages.error(request, 'Missing required fields.')
-            return redirect('attendance:daily_report')
+    def _back(date_bs, g_id, s_id):
+        query = f"date={date_bs or ''}&edit_mode=1"
+        if g_id:
+            query += f"&grade={g_id}"
+        if s_id:
+            query += f"&section={s_id}"
+        return redirect(f"{reverse('attendance:daily_report')}?{query}")
 
-        student = Student.objects.filter(reg_no=student_reg_no).first()
-        if not student:
-            messages.error(request, f'Student not found: {student_reg_no}')
-            return redirect('attendance:daily_report')
+    if action == 'bulk':
+        status = request.POST.get('bulk_status')
+        start_raw = request.POST.get('start_date')
+        end_raw = request.POST.get('end_date')
+        skip_saturdays = request.POST.get('skip_saturdays') == 'on'
 
-        grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else SchoolGrade.objects.filter(school=school).first()
-        section = Section.objects.filter(id=section_id).first() if section_id else None
+        if not grade or status not in ('P', 'A', 'I') or not start_raw or not end_raw:
+            messages.error(request, 'Bulk update needs a grade, a status and both start and end dates.')
+            return _back(start_raw, grade_id, section_id)
 
-        date_obj = nepali_datetime.date.from_datetime_string(date_str) if date_str else None
-        if not date_obj:
-            messages.error(request, f'Invalid date: {date_str}')
-            return redirect('attendance:daily_report')
+        _, start_bs, start_bs_str = parse_bs_or_ad_date(start_raw)
+        _, end_bs, _ = parse_bs_or_ad_date(end_raw)
+        if start_bs > end_bs:
+            start_bs, end_bs = end_bs, start_bs
 
-        # Find or create the attendance record for this student/date/subject
-        rec, created = DailyAttendance.objects.update_or_create(
-            reg_no=student,
-            date=date_obj,
-            subject=None,  # No specific subject for daily attendance
-            defaults={
-                'school': school or student.school,
-                'session': current_session,
-                'grade': grade,
-                'section': section,
-                'is_present': (status == 'P'),
-                'absent_informed': (status == 'A' and request.POST.get('informed') == 'yes'),
-                'remarks': f'Admin corrected: {status}' if status == 'H' else '',
-            }
+        start_ad = start_bs.to_datetime_date()
+        end_ad = end_bs.to_datetime_date()
+
+        ss_query = StudentSession.objects.filter(
+            session=current_session, grade=grade, status=True
+        ).select_related('student', 'section')
+        if section:
+            ss_query = ss_query.filter(section=section)
+        students = list(ss_query)
+
+        is_p = (status == 'P')
+        is_inf = (status == 'I')
+
+        saved = 0
+        cur = start_ad
+        while cur <= end_ad:
+            if not (skip_saturdays and cur.weekday() == 5):
+                bs_d = nepali_datetime.date.from_datetime_date(cur)
+                for ss in students:
+                    student = ss.student
+                    existing = DailyAttendance.objects.filter(reg_no=student, date=cur, subject=None).first()
+                    rec, created = DailyAttendance.objects.update_or_create(
+                        reg_no=student, date=cur, subject=None,
+                        defaults={
+                            'school': school or student.school,
+                            'session': current_session,
+                            'grade': grade,
+                            'section': ss.section,
+                            'nepali_date': bs_d,
+                            'is_present': is_p,
+                            'absent_informed': is_inf,
+                            'remarks': 'Bulk attendance update',
+                            'taken_by': request.user,
+                        }
+                    )
+                    if not created and existing and (existing.is_present != is_p or existing.absent_informed != is_inf):
+                        AttendanceAuditLog.objects.create(
+                            attendance=rec,
+                            updated_by=request.user,
+                            previous_status=existing.is_present,
+                            new_status=is_p,
+                            previous_remarks=existing.remarks,
+                            new_remarks=rec.remarks,
+                        )
+                    saved += 1
+            cur += timedelta(days=1)
+
+        class_label = f"Grade {grade.grade_name}" + (f" - {section.section}" if section else "")
+        messages.success(request, f"Bulk update applied to {class_label} ({len(students)} students, {saved} records).")
+        return _back(start_bs_str, grade_id, section_id)
+
+    # Single student update
+    student_reg_no = request.POST.get('student_reg_no')
+    status = request.POST.get('status')
+    date_str = request.POST.get('date')
+
+    if not all([student_reg_no, status, date_str]):
+        messages.error(request, 'Please select a student, a status and a date.')
+        return _back(date_str, grade_id, section_id)
+
+    if status not in ('P', 'A', 'I'):
+        messages.error(request, 'Invalid status selected.')
+        return _back(date_str, grade_id, section_id)
+
+    student = Student.objects.filter(reg_no=student_reg_no).first()
+    if not student:
+        messages.error(request, f'Student not found: {student_reg_no}')
+        return _back(date_str, grade_id, section_id)
+
+    ss = StudentSession.objects.filter(student=student, session=current_session).select_related('section', 'grade').first()
+    if not grade:
+        grade = ss.grade if ss else None
+    if not section and ss:
+        section = ss.section
+    if not grade:
+        messages.error(request, 'Could not determine the grade for this student.')
+        return _back(date_str, grade_id, section_id)
+
+    ad_obj, bs_obj, bs_str = parse_bs_or_ad_date(date_str)
+
+    is_p = (status == 'P')
+    is_inf = (status == 'I')
+
+    existing = DailyAttendance.objects.filter(reg_no=student, date=ad_obj, subject=None).first()
+    rec, created = DailyAttendance.objects.update_or_create(
+        reg_no=student, date=ad_obj, subject=None,
+        defaults={
+            'school': school or student.school,
+            'session': current_session,
+            'grade': grade,
+            'section': section,
+            'nepali_date': bs_obj,
+            'is_present': is_p,
+            'absent_informed': is_inf,
+            'remarks': 'Day attendance update',
+            'taken_by': request.user,
+        }
+    )
+    if not created and existing and (existing.is_present != is_p or existing.absent_informed != is_inf):
+        AttendanceAuditLog.objects.create(
+            attendance=rec,
+            updated_by=request.user,
+            previous_status=existing.is_present,
+            new_status=is_p,
+            previous_remarks=existing.remarks,
+            new_remarks=rec.remarks,
         )
 
-        # Log the change for audit trail
-        if not created:
-            # Log the status change
-            from .models import AttendanceAuditLog
-            AttendanceAuditLog.objects.create(
-                attendance=rec,
-                updated_by=request.user,
-                previous_status=rec.is_present,
-                new_status=(status == 'P'),
-                previous_remarks=rec.remarks,
-                new_remarks=f'Admin corrected: {status}'
-            )
-
-        messages.success(request, f"Attendance for {student.name} updated to {status} successfully.")
-        return redirect(f"{request.path}?grade={grade_id or ''}&section={section_id or ''}&date={date_str}")
-
-    # GET request - show the daily report with edit mode
-    from django.shortcuts import render
-    grade_id = request.GET.get('grade')
-    section_id = request.GET.get('section')
-    date_str = request.GET.get('date')
-
-    grades = SchoolGrade.objects.filter(school=school, active=True).select_related('level').order_by('level__id', 'grade_weight', 'grade_name')
-    selected_grade = grades.filter(id=grade_id).first() if grade_id else grades.first()
-    selected_section = Section.objects.filter(id=section_id).first() if section_id else None
-
-    # Get attendance records for the selected date
-    date_obj = nepali_datetime.date.from_datetime_string(date_str) if date_str else None
-    if date_obj:
-        att_records = DailyAttendance.objects.filter(
-            date=date_obj,
-            grade=selected_grade,
-            session=current_session
-        ).select_related('reg_no')
-    else:
-        att_records = DailyAttendance.objects.none()
-
-    context = {
-        'school': school,
-        'current_session': current_session,
-        'grades': grades,
-        'selected_grade': selected_grade,
-        'selected_section': selected_section,
-        'attendance_records': att_records,
-        'edit_mode': request.GET.get('edit_mode', False),
-        'nav_grades': grades,
-        'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
-    }
-    return render(request, 'attendance/daily_report.html', context)
+    messages.success(request, f"Attendance for {student.name} on {bs_str} (BS) set to {status}.")
+    return _back(bs_str, grade_id, section_id)
 
 
 @login_required
 def monthly_attendance_update(request):
-    """Admin endpoint to update monthly attendance status for specific students."""
+    """Save an edited monthly attendance matrix for a class.
+
+    Expects per-day POST fields named att_<reg_no>_<day> with value P / A / I.
+    Empty values are skipped (existing records are left unchanged).
+    """
+    if request.method != 'POST':
+        return redirect('attendance:monthly_report')
+
     school = get_current_school(request)
     current_session = get_current_session(request)
 
@@ -1935,144 +2199,188 @@ def monthly_attendance_update(request):
         messages.error(request, 'No school found for your account.')
         return redirect('attendance:dashboard')
 
-    if request.method == 'POST':
-        student_reg_no = request.POST.get('student_reg_no')
-        status = request.POST.get('status')  # P, A, L, or H
-        month = request.POST.get('month')
-        year = request.POST.get('year')
-        grade_id = request.POST.get('grade')
+    grade_id = request.POST.get('grade')
+    section_id = request.POST.get('section')
+    month = request.POST.get('month')
+    year = request.POST.get('year')
 
-        if not all([student_reg_no, status, month, year]):
-            messages.error(request, 'Missing required fields.')
-            return redirect('attendance:monthly_report')
+    grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else None
+    section = Section.objects.filter(id=section_id).first() if section_id else None
 
-        student = Student.objects.filter(reg_no=student_reg_no).first()
-        if not student:
-            messages.error(request, f'Student not found: {student_reg_no}')
-            return redirect('attendance:monthly_report')
+    def _back():
+        query = f"month={month or ''}&year={year or ''}&edit_mode=1"
+        if grade_id:
+            query += f"&grade={grade_id}"
+        if section_id:
+            query += f"&section={section_id}"
+        return redirect(f"{reverse('attendance:monthly_report')}?{query}")
 
-        grade = SchoolGrade.objects.filter(id=grade_id).first() if grade_id else SchoolGrade.objects.filter(school=school).first()
+    if not grade:
+        messages.error(request, 'Please select a grade before saving.')
+        return _back()
 
-        # Get all days in the selected month
-        try:
-            month_int = int(month)
-            year_int = int(year)
-        except (ValueError, TypeError):
-            messages.error(request, 'Invalid month or year.')
-            return redirect('attendance:monthly_report')
+    try:
+        month_int = int(month)
+        year_int = int(year)
+    except (ValueError, TypeError):
+        messages.error(request, 'Invalid month or year.')
+        return _back()
 
-        start_ad, end_ad = get_nepali_month_ad_range(year_int, month_int)
-        if not start_ad or not end_ad:
-            messages.error(request, 'Invalid date range for the selected month.')
-            return redirect('attendance:monthly_report')
+    ss_query = StudentSession.objects.filter(
+        session=current_session, grade=grade, status=True
+    ).select_related('student', 'section')
+    if section:
+        ss_query = ss_query.filter(section=section)
+    students = list(ss_query)
 
-        # Find or create attendance records for each day in the month
-        from attendance.models import AttendanceAuditLog
+    saved = 0
+    for ss in students:
+        student = ss.student
+        for day in range(1, 33):
+            value = request.POST.get(f"att_{student.reg_no}_{day}")
+            if value not in ('P', 'A', 'I'):
+                continue
+            try:
+                bs_d = nepali_datetime.date(year_int, month_int, day)
+            except Exception:
+                break
+            ad_d = bs_d.to_datetime_date()
+            is_p = (value == 'P')
+            is_inf = (value == 'I')
 
-        # Get existing records for this grade/month
-        existing_recs = DailyAttendance.objects.filter(
-            grade=grade,
-            session=current_session,
-            date__range=(start_ad, end_ad)
-        )
-
-        # Process each student session
-        from sms.models import StudentSession, Section
-
-        ss_query = StudentSession.objects.filter(
-            grade=grade,
-            session=current_session,
-            status=True
-        ).select_related('student', 'section')
-
-        if request.POST.get('section'):
-            ss_query = ss_query.filter(id=request.POST.get('section'))
-
-        student_sessions = list(ss_query.order_by('section__section', 'roll_no', 'student__name'))
-
-        saved_count = 0
-        for ss in student_sessions:
-            student = ss.student
-            # Check if there's an existing record for this student in this month
-            existing = existing_recs.filter(reg_no=student).first()
-
-            # Determine the status for this student
-            is_present = (status == 'P')
-            is_informed = (status == 'A' and request.POST.get('informed') == 'yes')
-
+            existing = DailyAttendance.objects.filter(reg_no=student, date=ad_d, subject=None).first()
             rec, created = DailyAttendance.objects.update_or_create(
-                reg_no=student,
-                date=existing.date if existing else start_ad,  # Use existing date or start of month
+                reg_no=student, date=ad_d, subject=None,
                 defaults={
                     'school': school or student.school,
                     'session': current_session,
                     'grade': grade,
                     'section': ss.section,
-                    'is_present': is_present,
-                    'absent_informed': is_informed,
-                    'remarks': f'Admin monthly correction: {status}',
+                    'nepali_date': bs_d,
+                    'is_present': is_p,
+                    'absent_informed': is_inf,
+                    'remarks': 'Monthly matrix edit',
+                    'taken_by': request.user,
                 }
             )
+            if not created and existing and (existing.is_present != is_p or existing.absent_informed != is_inf):
+                AttendanceAuditLog.objects.create(
+                    attendance=rec,
+                    updated_by=request.user,
+                    previous_status=existing.is_present,
+                    new_status=is_p,
+                    previous_remarks=existing.remarks,
+                    new_remarks=rec.remarks,
+                )
+            saved += 1
 
-            # Log the change for audit trail
-            if not created and existing:
-                if existing.is_present != is_present or existing.absent_informed != is_informed or existing.remarks != rec.remarks:
-                    AttendanceAuditLog.objects.create(
-                        attendance=rec,
-                        updated_by=request.user,
-                        previous_status=existing.is_present,
-                        new_status=is_present,
-                        previous_remarks=existing.remarks,
-                        new_remarks=f'Admin monthly correction: {status}'
-                    )
+    messages.success(request, f"Monthly attendance saved ({saved} records updated).")
+    return _back()
 
-            saved_count += 1
 
-        month_name = NEPALI_MONTH_SHORT_NAMES[month_int - 1]
-        messages.success(
-            request, 
-            f"Monthly attendance for {student.name} updated to {status} successfully ({saved_count} records processed)."
+def _holiday_next(request):
+    """Resolve the post-action redirect target (same-origin relative only)."""
+    next_url = request.POST.get('next') or ''
+    if next_url.startswith('/'):
+        return next_url
+    return reverse('attendance:holidays')
+
+
+@login_required
+def attendance_holidays(request):
+    """Dedicated attendance-holiday management page.
+
+    GET  : list existing holidays and render the add form.
+    POST : create a holiday (used by this page and by the quick-mark controls
+           on the Daily / Monthly report pages via the ``next`` field).
+
+    A holiday may apply to the whole school (no grade), a whole grade (no
+    section), or a single section. Attendance rows on a holiday are kept for
+    audit but excluded from every count.
+    """
+    school = get_current_school(request)
+    current_session = get_current_session(request)
+
+    if not school:
+        messages.error(request, 'No school found for your account.')
+        return redirect('attendance:dashboard')
+
+    grades = SchoolGrade.objects.filter(
+        school=school, active=True
+    ).select_related('level').order_by('level__id', 'grade_weight', 'grade_name')
+    nav_level_ids = grades.values_list('level_id', flat=True).distinct()
+    nav_grade_levels = list(GradeLevel.objects.filter(id__in=nav_level_ids).order_by('id'))
+
+    if request.method == 'POST':
+        date_from_raw = request.POST.get('date_from')
+        date_to_raw = request.POST.get('date_to') or date_from_raw
+        grade_id = request.POST.get('grade')
+        section_id = request.POST.get('section')
+        reason = (request.POST.get('reason') or '').strip()
+
+        grade = SchoolGrade.objects.filter(id=grade_id, school=school).first() if grade_id else None
+        section = Section.objects.filter(id=section_id).first() if section_id else None
+
+        if not date_from_raw:
+            messages.error(request, 'Please choose a start date for the holiday.')
+            return redirect(_holiday_next(request))
+
+        ad_from, bs_from, _ = parse_bs_or_ad_date(date_from_raw)
+        ad_to, bs_to, _ = parse_bs_or_ad_date(date_to_raw)
+        if ad_to < ad_from:
+            ad_from, ad_to = ad_to, ad_from
+            bs_from, bs_to = bs_to, bs_from
+
+        AttendanceHoliday.objects.create(
+            school=school,
+            grade=grade,
+            section=section,
+            date_from=ad_from,
+            date_to=ad_to,
+            nepali_date_from=bs_from,
+            nepali_date_to=bs_to,
+            reason=reason or None,
+            created_by=request.user,
         )
-        return redirect(f"{request.path}?grade={grade_id or ''}&month={month}&year={year}")
 
-    # GET request - show the monthly report with edit mode
-    from django.shortcuts import render
-    month = request.GET.get('month', int(nepali_datetime.date.today().month))
-    year = request.GET.get('year', nepali_datetime.date.today().year)
-    grade_id = request.GET.get('grade')
-    section_id = request.GET.get('section')
+        if grade:
+            scope = f"Grade {grade.grade_name}" + (f" - {section.section}" if section else "")
+        else:
+            scope = "All classes"
+        messages.success(
+            request,
+            f"Holiday marked for {scope} ({bs_from} to {bs_to} BS). "
+            f"Attendance on these days is kept but excluded from all counts."
+        )
+        return redirect(_holiday_next(request))
 
-    grades = SchoolGrade.objects.filter(school=school, active=True).select_related('level').order_by('level__id', 'grade_weight', 'grade_name')
-    selected_grade = grades.filter(id=grade_id).first() if grade_id else grades.first()
-    selected_section = Section.objects.filter(id=section_id).first() if section_id else None
+    holidays = AttendanceHoliday.objects.filter(school=school).select_related(
+        'grade', 'section', 'created_by'
+    )
 
-    # Get all students for the grade/section
-    from sms.models import StudentSession
-
-    ss_query = StudentSession.objects.filter(
-        grade=selected_grade,
-        session=current_session,
-        status=True
-    ).select_related('student', 'section')
-
-    if selected_section:
-        ss_query = ss_query.filter(id=selected_section)
-
-    student_sessions = list(ss_query.order_by('section__section', 'roll_no', 'student__name'))
+    grade_sections_map = {}
+    for g in grades:
+        secs = Section.objects.filter(grade=g).order_by('section')
+        grade_sections_map[str(g.id)] = [{'id': s.id, 'section': s.section} for s in secs]
 
     context = {
-        'school': school,
-        'current_session': current_session,
-        'grades': grades,
-        'selected_grade': selected_grade,
-        'selected_section': selected_section,
-        'student_sessions': student_sessions,
-        'nepali_months': NEPALI_MONTHS,
-        'years_list': [2085, 2084, 2083, 2082, 2081, 2080],
-        'selected_month': int(month) if month else None,
-        'selected_year': int(year) if year else None,
-        'edit_mode': request.GET.get('edit_mode', False),
+        'holidays': holidays,
         'nav_grades': grades,
-        'nav_grade_levels': list(GradeLevel.objects.filter(id__in=grades.values_list('level_id', flat=True).distinct()).order_by('id')),
+        'nav_grade_levels': nav_grade_levels,
+        'grade_sections_map': grade_sections_map,
+        'is_holidays': True,
     }
-    return render(request, 'attendance/monthly_report.html', context)
+    return render(request, 'attendance/holidays.html', context)
+
+
+@login_required
+def attendance_holiday_delete(request, pk):
+    """Remove a holiday so its dates are counted as regular days again."""
+    if request.method != 'POST':
+        return redirect('attendance:holidays')
+
+    school = get_current_school(request)
+    holiday = get_object_or_404(AttendanceHoliday, pk=pk, school=school)
+    holiday.delete()
+    messages.success(request, 'Holiday removed. Attendance on those days will be counted again.')
+    return redirect(_holiday_next(request))

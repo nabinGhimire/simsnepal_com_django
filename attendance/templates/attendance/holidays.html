@@ -1,0 +1,189 @@
+{% extends 'attendance/base.html' %}
+
+{% block title %}Attendance Holidays | SIMSnepal{% endblock %}
+
+{% block attendance_content %}
+<div class="card border-0 shadow-sm mb-3">
+  <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h6 class="card-title m-0 text-primary font-weight-bold">
+        <i class="ti ti-calendar-off me-1"></i> Attendance Holidays
+      </h6>
+      <div class="text-muted" style="font-size:0.75rem;">
+        Mark days as holidays for the whole school, a grade, or a single section. Attendance already
+        recorded on a holiday is kept for audit but excluded from every count (daily, monthly, yearly
+        and the parent webview).
+      </div>
+    </div>
+    <a href="{% url 'attendance:dashboard' %}" class="att-btn att-btn-ghost">Back</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- Add form -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2 border-bottom">
+        <h6 class="m-0 font-weight-bold" style="color:var(--att-primary);font-size:0.85rem;">
+          <i class="ti ti-plus me-1"></i> Mark a Holiday
+        </h6>
+      </div>
+      <div class="card-body py-2">
+        <form method="POST" action="{% url 'attendance:holidays' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'attendance:holidays' %}">
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">From (BS)</label>
+              <div class="date-picker-wrap">
+                <input type="text" id="holiday_date_from" name="date_from" class="att-input"
+                       placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:100%;" required />
+              </div>
+            </div>
+            <div class="col-6">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">To (BS)</label>
+              <div class="date-picker-wrap">
+                <input type="text" id="holiday_date_to" name="date_to" class="att-input"
+                       placeholder="YYYY-MM-DD" autocomplete="off" style="cursor:pointer;width:100%;" />
+              </div>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Applies to (Grade)</label>
+              <select name="grade" id="holiday_grade" class="att-select" style="width:100%;">
+                <option value="">All classes</option>
+                {% for g in nav_grades %}
+                <option value="{{ g.id }}">Grade {{ g.grade_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Section</label>
+              <select name="section" id="holiday_section" class="att-select" style="width:100%;">
+                <option value="">All sections</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label text-muted font-weight-bold m-0" style="font-size:0.75rem;">Reason (optional)</label>
+              <input type="text" name="reason" class="att-input" maxlength="255"
+                     placeholder="e.g. SEE exam, local holiday" style="width:100%;" />
+            </div>
+          </div>
+          <button type="submit" class="att-btn att-btn-primary w-100 mt-3">
+            <i class="ti ti-calendar-off me-1"></i> Mark as Holiday
+          </button>
+          <p class="text-muted mt-2 mb-0" style="font-size:0.7rem;">
+            Leave <strong>Grade</strong> on "All classes" for a school-wide holiday. Set a grade
+            (and optionally a section) when only that class is off — other classes run normally.
+          </p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- List -->
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-2 border-bottom d-flex justify-content-between align-items-center">
+        <h6 class="m-0 font-weight-bold" style="color:var(--att-primary);font-size:0.85rem;">
+          <i class="ti ti-list me-1"></i> Holiday Calendar
+        </h6>
+        <span class="text-muted" style="font-size:0.75rem;">{{ holidays|length }} entr{{ holidays|length|pluralize:"y,ies" }}</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-vcenter table-hover attendance-table" style="margin-bottom:0;">
+            <thead>
+              <tr>
+                <th>Applies To</th>
+                <th class="text-center">Dates (BS)</th>
+                <th class="text-center">Days</th>
+                <th>Reason</th>
+                <th>Added By</th>
+                <th class="text-end d-print-none"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for h in holidays %}
+              <tr>
+                <td>
+                  <span class="badge-status" style="background:var(--att-primary);color:#fff;">{{ h.scope_label }}</span>
+                </td>
+                <td class="text-center" style="font-size:0.8rem;">
+                  {% if h.nepali_date_from %}{{ h.nepali_date_from }}{% else %}{{ h.date_from }}{% endif %}
+                  {% if h.date_to != h.date_from %}
+                  <span class="text-muted">→</span>
+                  {% if h.nepali_date_to %}{{ h.nepali_date_to }}{% else %}{{ h.date_to }}{% endif %}
+                  {% endif %}
+                </td>
+                <td class="text-center font-weight-bold">{{ h.day_count }}</td>
+                <td style="font-size:0.8rem;">{{ h.reason|default:"—" }}</td>
+                <td style="font-size:0.75rem;color:var(--att-text-muted);">
+                  {% if h.created_by %}{{ h.created_by.get_full_name|default:h.created_by.username }}{% else %}—{% endif %}
+                  <br>{{ h.created_at|date:"d M Y" }}
+                </td>
+                <td class="text-end d-print-none">
+                  <form method="POST" action="{% url 'attendance:holiday_delete' h.id %}"
+                        onsubmit="return confirm('Remove this holiday? Attendance on these days will be counted again.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{% url 'attendance:holidays' %}">
+                    <button type="submit" class="att-btn att-btn-ghost"
+                            style="color:var(--att-danger);border-color:var(--att-danger);padding:0.3rem 0.6rem;">
+                      <i class="ti ti-trash"></i> Remove
+                    </button>
+                  </form>
+                </td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="6" class="text-center py-5 text-muted">
+                  No holidays marked yet. Use the form to add one.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ grade_sections_map|json_script:"gradeSectionsData" }}
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    ["holiday_date_from", "holiday_date_to"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && typeof el.nepaliDatePicker === "function") {
+        el.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 20 });
+      }
+    });
+
+    // Populate the section dropdown from the grade -> sections map.
+    var data = {};
+    try { data = JSON.parse(document.getElementById("gradeSectionsData").textContent); } catch (e) { data = {}; }
+    var gradeSel = document.getElementById("holiday_grade");
+    var sectionSel = document.getElementById("holiday_section");
+
+    function refreshSections() {
+      var gid = gradeSel.value;
+      sectionSel.innerHTML = "";
+      var allOpt = document.createElement("option");
+      allOpt.value = "";
+      allOpt.textContent = "All sections";
+      sectionSel.appendChild(allOpt);
+      var secs = data[gid] || [];
+      secs.forEach(function (s) {
+        var o = document.createElement("option");
+        o.value = s.id;
+        o.textContent = "Section " + s.section;
+        sectionSel.appendChild(o);
+      });
+    }
+    if (gradeSel && sectionSel) {
+      gradeSel.addEventListener("change", refreshSections);
+      refreshSections();
+    }
+  });
+</script>
+{% endblock %}

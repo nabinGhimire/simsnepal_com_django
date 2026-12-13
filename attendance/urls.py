@@ -17,6 +17,8 @@ urlpatterns = [
     path('export-yearly-excel/', views.export_yearly_excel, name='export_yearly_excel'),
     path('export-daily-excel/', views.export_daily_excel, name='export_daily_excel'),
     path('settings/', views.attendance_settings, name='settings'),
+    path('holidays/', views.attendance_holidays, name='holidays'),
+    path('holidays/<int:pk>/delete/', views.attendance_holiday_delete, name='holiday_delete'),
     path('daily-attendance-update/', views.daily_attendance_update, name='daily_attendance_update'),
     path('monthly-attendance-update/', views.monthly_attendance_update, name='monthly_attendance_update'),
 ]
