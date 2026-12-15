@@ -494,7 +494,9 @@ def addfullmarks(request, grade, term):
     exam_term = SchoolTerm.objects.get(id=term)
     grade_obj = SchoolGrade.objects.get(id=grade)
 
-    subjects = Subject.objects.filter(branch=school, grade=grade_obj, status=True).order_by('id')
+    subjects = Subject.objects.filter(
+        branch=school, grade=grade_obj, session=current_session, status=True
+    ).order_by('id')
 
     if request.method == 'POST':
         for subject in subjects:
@@ -545,7 +547,9 @@ def addfullmarksedit(request, grade, term):
     exam_term = SchoolTerm.objects.get(id=term)
     grade_obj = SchoolGrade.objects.get(id=grade)
 
-    subjects = Subject.objects.filter(branch=school, grade=grade_obj, status=True).order_by('id')
+    subjects = Subject.objects.filter(
+        branch=school, grade=grade_obj, session=current_session, status=True
+    ).order_by('id')
 
     if request.method == 'POST':
         for subject in subjects:
@@ -624,8 +628,13 @@ def subjectwisemarks(request):
             # Build subject list for the selected grade
             from sms.models import Subject, MarkObtained
             try:
-                selected_grade = SchoolGrade.objects.get(id=grade_id)
-                subjects = Subject.objects.filter(branch=school, grade=selected_grade, status=True).order_by('id')
+                selected_grade = SchoolGrade.objects.get(
+                    id=grade_id, school=school, session=current_session
+                )
+                subjects = Subject.objects.filter(
+                    branch=school, grade=selected_grade,
+                    session=current_session, status=True,
+                ).order_by('id')
                 # Flag subjects that already have marks entered for this term
                 marked_subjects = set()
                 if term_id:
@@ -679,10 +688,19 @@ def subject_wise_marks_entry(request):
         return redirect('exam:subject_wise_marks')
 
     try:
-        grade = SchoolGrade.objects.get(id=grade_id)
-        section = Section.objects.get(id=section_id)
-        subject = Subject.objects.get(id=subject_id)
-        term_exam = SchoolTerm.objects.get(id=term_id)
+        grade = SchoolGrade.objects.get(
+            id=grade_id, school=school, session=current_session
+        )
+        section = Section.objects.get(
+            id=section_id, grade=grade, session=current_session
+        )
+        subject = Subject.objects.get(
+            id=subject_id, branch=school, grade=grade,
+            session=current_session, status=True,
+        )
+        term_exam = SchoolTerm.objects.get(
+            id=term_id, school=school, year=current_session, active=True
+        )
     except (SchoolGrade.DoesNotExist, Section.DoesNotExist,
             Subject.DoesNotExist, SchoolTerm.DoesNotExist):
         messages.error(request, 'Invalid selection.')

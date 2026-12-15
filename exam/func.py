@@ -452,7 +452,9 @@ def calculate_rank(school, session, grade, term, section=None, regno=None, rank_
     if not students:
         return {}
 
-    subjects = Subject.objects.filter(branch_id=school_id, grade_id=grade_id, status=True)
+    subjects = Subject.objects.filter(
+        branch_id=school_id, grade_id=grade_id, session=session, status=True
+    )
     subject_ids = list(subjects.values_list('id', flat=True))
 
     marks_qs = MarkObtained.objects.filter(
@@ -729,7 +731,9 @@ def calculate_weighted_result(school, session, grade, target_term, student_sessi
         raise NotImplementedError(f"Plan '{global_plan}' not implemented. Only 'direct' is supported.")
     
     # Get all subjects for this grade
-    subjects = Subject.objects.filter(branch=school, grade=grade, status=True).order_by('id')
+    subjects = Subject.objects.filter(
+        branch=school, grade=grade, session=session, status=True
+    ).order_by('id')
     subject_ids = list(subjects.values_list('id', flat=True))
     student = student_session.student
     
@@ -981,7 +985,7 @@ def calculate_student_result(school, session, grade, term, student_session, conf
     from exam.models import GradeFullMarks, ResultManagement, WeightedResultManagement, GradeResultConfig
     
     subjects = Subject.objects.filter(
-        branch=school, grade=grade, status=True
+        branch=school, grade=grade, session=session, status=True
     ).order_by('id')
     
     grading_type = config.get('grading_type', 0)
