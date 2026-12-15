@@ -1,0 +1,204 @@
+{% extends 'exam/base.html' %}
+{% load static %}
+{% block title %}{% if routine %}Edit Routine{% else %}Add Routine{% endif %}{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link href="https://cdn.hamro.com/hamro/css/nepali.datepicker.v4.0.1.min.css" rel="stylesheet" type="text/css"/>
+<style>
+  .routine-input {
+    background: var(--exam-input-bg);
+    border: 1px solid var(--exam-input-border);
+    color: var(--exam-text-dark);
+    border-radius: 6px;
+    padding: 0.35rem 0.6rem;
+    font-size: 0.82rem;
+    width: 100%;
+  }
+  .routine-label {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--exam-text-muted); display: block; margin-bottom: 3px;
+  }
+  .slot-table thead th {
+    font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em;
+    font-weight: 700; color: var(--exam-text-muted); white-space: nowrap;
+    border-bottom: 1px solid var(--exam-border); padding: 6px 8px;
+  }
+  .slot-table td { padding: 5px 6px; vertical-align: middle; }
+  .slot-table input, .slot-table select { min-width: 0; }
+</style>
+{% endblock %}
+
+{% block exam_content %}
+<div style="padding:1rem;">
+
+  <div style="margin-bottom:1rem;">
+    <a href="{% url 'exam:routine_list' %}" style="font-size:0.8rem;color:var(--exam-text-muted);text-decoration:none;">
+      <i class="fa-solid fa-arrow-left"></i> All Routines
+    </a>
+    <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:6px 0 2px 0;">
+      {% if routine %}Edit Routine{% else %}Add Exam Routine{% endif %}
+    </h2>
+    <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">
+      Add one row per grade/subject paper. Give different grades different times by using separate rows.
+    </p>
+  </div>
+
+  <form method="post" id="routineForm"
+        action="{% if routine %}{% url 'exam:routine_edit' routine.id %}{% else %}{% url 'exam:routine_add' %}{% endif %}">
+    {% csrf_token %}
+
+    <!-- Routine details -->
+    <div class="card" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:1rem;">
+      <div style="padding:12px 14px;">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px;">
+          <div>
+            <label class="routine-label">Routine Name <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="routine-input" maxlength="200" required
+                   value="{{ routine.name|default:'' }}" placeholder="e.g. First Terminal Exam 2083">
+          </div>
+          <div>
+            <label class="routine-label">Term (optional)</label>
+            <select name="term" class="routine-input">
+              <option value="">— None —</option>
+              {% for t in terms %}
+              <option value="{{ t.id }}" {% if routine.term_id == t.id %}selected{% endif %}>{{ t.term_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="routine-label">From (BS) <span class="text-danger">*</span></label>
+            <input type="text" id="routine_from" name="date_from" class="routine-input" autocomplete="off"
+                   style="cursor:pointer;" required
+                   value="{% if routine.nepali_date_from %}{{ routine.nepali_date_from }}{% endif %}">
+          </div>
+          <div>
+            <label class="routine-label">To (BS) <span class="text-danger">*</span></label>
+            <input type="text" id="routine_to" name="date_to" class="routine-input" autocomplete="off"
+                   style="cursor:pointer;" required
+                   value="{% if routine.nepali_date_to %}{{ routine.nepali_date_to }}{% endif %}">
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:10px;color:var(--exam-text-dark);">
+          <input type="checkbox" name="is_published" value="1" {% if routine.is_published %}checked{% endif %}>
+          Publish to parents / students
+        </label>
+      </div>
+    </div>
+
+    <!-- Slot rows -->
+    <div class="card" style="border:1px solid var(--exam-border);border-radius:8px;margin-bottom:1rem;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--exam-border);">
+        <strong style="font-size:0.85rem;color:var(--exam-text-dark);">Papers / Slots</strong>
+        <button type="button" id="addRowBtn" class="exam-btn exam-btn-ghost exam-input-sm">
+          <i class="fa-solid fa-plus me-1"></i> Add Row
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table class="table slot-table mb-0">
+          <thead>
+            <tr>
+              <th style="width:12%;">Grade</th>
+              <th style="width:12%;">Section</th>
+              <th style="width:22%;">Subject</th>
+              <th style="width:14%;">Date (BS)</th>
+              <th style="width:11%;">Start</th>
+              <th style="width:11%;">End</th>
+              <th style="width:12%;">Room</th>
+              <th style="width:6%;"></th>
+            </tr>
+          </thead>
+          <tbody id="slotRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <a href="{% url 'exam:routine_list' %}" class="exam-btn exam-btn-ghost">Cancel</a>
+      <button type="submit" class="exam-btn exam-btn-primary">
+        <i class="fa-solid fa-floppy-disk me-1"></i> {% if routine %}Save Changes{% else %}Create Routine{% endif %}
+      </button>
+    </div>
+  </form>
+
+  {{ grades_json|json_script:"grades-data" }}
+  {{ sections_json|json_script:"sections-data" }}
+  {{ slots_json|json_script:"slots-data" }}
+</div>
+{% endblock exam_content %}
+
+{% block scripts %}
+{{ block.super }}
+<script src="{% static 'js/nepali.datepicker.fixed.js' %}" type="text/javascript"></script>
+<script>
+(function () {
+  var GRADES = JSON.parse(document.getElementById('grades-data').textContent);
+  var SECTIONS = JSON.parse(document.getElementById('sections-data').textContent);
+  var SLOTS = JSON.parse(document.getElementById('slots-data').textContent);
+  var rows = document.getElementById('slotRows');
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function gradeOptions(sel) {
+    var html = '<option value="">— Grade —</option>';
+    GRADES.forEach(function (g) {
+      html += '<option value="' + g.id + '"' +
+        (String(sel) === String(g.id) ? ' selected' : '') + '>' + esc(g.name) + '</option>';
+    });
+    return html;
+  }
+
+  function sectionOptions(gradeId, sel) {
+    var list = SECTIONS[String(gradeId)] || [];
+    var html = '<option value="">All sections</option>';
+    list.forEach(function (s) {
+      html += '<option value="' + s.id + '"' +
+        (String(sel) === String(s.id) ? ' selected' : '') + '>' + esc(s.name) + '</option>';
+    });
+    return html;
+  }
+
+  function initBs(el) {
+    if (el && typeof el.nepaliDatePicker === 'function') {
+      el.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 20 });
+    }
+  }
+
+  function addRow(prefill) {
+    prefill = prefill || {};
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><select name="slot_grade" class="routine-input slot-grade">' + gradeOptions(prefill.grade) + '</select></td>' +
+      '<td><select name="slot_section" class="routine-input slot-section">' + sectionOptions(prefill.grade, prefill.section) + '</select></td>' +
+      '<td><input type="text" name="slot_subject_name" class="routine-input" maxlength="200" value="' + esc(prefill.subject) + '" placeholder="Subject"></td>' +
+      '<td><input type="text" name="slot_date" class="routine-input slot-date" autocomplete="off" style="cursor:pointer;" value="' + esc(prefill.date) + '"></td>' +
+      '<td><input type="time" name="slot_start" class="routine-input" value="' + esc(prefill.start) + '"></td>' +
+      '<td><input type="time" name="slot_end" class="routine-input" value="' + esc(prefill.end) + '"></td>' +
+      '<td><input type="text" name="slot_room" class="routine-input" maxlength="100" value="' + esc(prefill.room) + '" placeholder="Room"></td>' +
+      '<td class="text-center"><button type="button" class="exam-btn exam-btn-ghost exam-input-sm row-remove" title="Remove">&times;</button></td>';
+    rows.appendChild(tr);
+
+    var gradeSel = tr.querySelector('.slot-grade');
+    var secSel = tr.querySelector('.slot-section');
+    gradeSel.addEventListener('change', function () {
+      secSel.innerHTML = sectionOptions(gradeSel.value, '');
+    });
+    tr.querySelector('.row-remove').addEventListener('click', function () { tr.remove(); });
+    initBs(tr.querySelector('.slot-date'));
+    return tr;
+  }
+
+  document.getElementById('addRowBtn').addEventListener('click', function () { addRow(); });
+
+  SLOTS.forEach(addRow);
+  if (SLOTS.length === 0) { addRow(); }
+
+  initBs(document.getElementById('routine_from'));
+  initBs(document.getElementById('routine_to'));
+})();
+</script>
+{% endblock %}

@@ -6,7 +6,7 @@ import os
 import json
 from decimal import Decimal
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib import messages
 from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
@@ -4044,3 +4044,222 @@ def public_result(request):
 
     # GET - show pincode form
     return render(request, 'exam/public_result_form.html', {})
+
+
+# ----------------------------------------------------------------------
+# ── Exam Routines (date/time schedule builder) ──────────────────────────────
+#
+# An ``ExamRoutine`` is a named schedule (e.g. "First Terminal 2083") and its
+# ``ExamRoutineSlot`` rows are the per-grade papers. Separate rows per grade
+# give dynamic times (Grade 9/10 at 08:00, others at 10:00). Routines are
+# school-scoped and surfaced read-only on the school calendar (patro).
+
+def _bs_to_ad(value):
+    """Parse a 'YYYY-MM-DD' BS string -> (ad_date, bs_date) or (None, None)."""
+    import nepali_datetime
+    if not value:
+        return None, None
+    try:
+        y, m, d = (int(p) for p in value.split('-'))
+        bs = nepali_datetime.date(y, m, d)
+        return bs.to_datetime_date(), bs
+    except Exception:
+        return None, None
+
+
+def _time_from(value):
+    """Parse a 'HH:MM' string -> datetime.time or None."""
+    import datetime as _dt
+    value = (value or '').strip()
+    if not value:
+        return None
+    try:
+        return _dt.time.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _sync_slots(routine, request, school):
+    """Rebuild the routine's slots from the POSTed parallel arrays.
+
+    Returns (saved_count, skipped_count). Each array is indexed by row, so a
+    blank row (no grade) is ignored; a partially filled row is counted skipped.
+    """
+    from exam.models import ExamRoutineSlot
+    from sms.models import SchoolGrade, Section
+
+    grades = request.POST.getlist('slot_grade')
+    sections = request.POST.getlist('slot_section')
+    subjects = request.POST.getlist('slot_subject_name')
+    dates = request.POST.getlist('slot_date')
+    starts = request.POST.getlist('slot_start')
+    ends = request.POST.getlist('slot_end')
+    rooms = request.POST.getlist('slot_room')
+
+    routine.slots.all().delete()
+    saved = 0
+    skipped = 0
+    for i, grade_id in enumerate(grades):
+        subject_name = (subjects[i] if i < len(subjects) else '').strip()
+        raw_date = dates[i] if i < len(dates) else ''
+        ad, bs = _bs_to_ad(raw_date)
+        start = _time_from(starts[i] if i < len(starts) else '')
+
+        has_any = bool((grade_id or '').strip() or subject_name or raw_date.strip())
+        if not grade_id and not has_any:
+            continue  # fully blank row
+        if not grade_id or ad is None or start is None or not subject_name:
+            skipped += 1
+            continue
+
+        grade = SchoolGrade.objects.filter(id=grade_id, school=school).first()
+        if not grade:
+            skipped += 1
+            continue
+
+        sec_id = sections[i] if i < len(sections) else ''
+        section = Section.objects.filter(id=sec_id, grade=grade).first() if sec_id else None
+        ExamRoutineSlot.objects.create(
+            routine=routine,
+            grade=grade,
+            section=section,
+            subject_name=subject_name,
+            exam_date=ad,
+            nepali_exam_date=bs,
+            start_time=start,
+            end_time=_time_from(ends[i] if i < len(ends) else ''),
+            room=(rooms[i] if i < len(rooms) else '').strip(),
+        )
+        saved += 1
+    return saved, skipped
+
+
+@login_required
+def routine_list(request):
+    """List every exam routine for the active school."""
+    from exam.models import ExamRoutine
+
+    branchuser, error = get_branch_info(request.user)
+    if error:
+        return HttpResponse(error)
+    school = branchuser.school
+
+    routines = (
+        ExamRoutine.objects
+        .filter(school=school)
+        .select_related('term')
+        .prefetch_related('slots')
+        .order_by('-date_from', 'name')
+    )
+
+    ctx = _nav_context(request)
+    ctx.update({
+        'school': school,
+        'current_session': get_current_session(),
+        'routines': routines,
+        'is_routine': True,
+    })
+    return render(request, 'exam/routines.html', ctx)
+
+
+@login_required
+def routine_edit(request, pk=None):
+    """Create/edit an exam routine and its subject-wise slot rows."""
+    from exam.models import ExamRoutine, SchoolTerm
+    from sms.models import SchoolGrade, Section
+
+    branchuser, error = get_branch_info(request.user)
+    if error:
+        return HttpResponse(error)
+    school = branchuser.school
+    session = get_current_session()
+
+    routine = get_object_or_404(ExamRoutine, pk=pk, school=school) if pk else None
+
+    if request.method == 'POST':
+        name = (request.POST.get('name') or '').strip()
+        if not name:
+            messages.error(request, 'Please enter a name for the routine.')
+        else:
+            dfrom_ad, dfrom_bs = _bs_to_ad(request.POST.get('date_from'))
+            dto_ad, dto_bs = _bs_to_ad(request.POST.get('date_to') or request.POST.get('date_from'))
+            if dfrom_ad is None:
+                messages.error(request, 'Please choose a valid start date.')
+            else:
+                if dto_ad < dfrom_ad:
+                    dfrom_ad, dto_ad = dto_ad, dfrom_ad
+                    dfrom_bs, dto_bs = dto_bs, dfrom_bs
+                if routine is None:
+                    routine = ExamRoutine(school=school, created_by=request.user)
+                term_id = request.POST.get('term') or ''
+                routine.term = (
+                    SchoolTerm.objects.filter(id=term_id, school=school).first()
+                    if term_id else None
+                )
+                routine.session = session
+                routine.name = name
+                routine.date_from = dfrom_ad
+                routine.date_to = dto_ad
+                routine.nepali_date_from = dfrom_bs
+                routine.nepali_date_to = dto_bs
+                routine.is_published = bool(request.POST.get('is_published'))
+                routine.save()
+
+                saved, skipped = _sync_slots(routine, request, school)
+                messages.success(request, f'Routine "{routine.name}" saved with {saved} paper(s).')
+                if skipped:
+                    messages.warning(request, f'{skipped} incomplete row(s) were skipped.')
+                return redirect('exam:routine_edit', pk=routine.id)
+
+    grades = (
+        SchoolGrade.objects.filter(school=school, active=True)
+        .select_related('level')
+        .order_by('level__id', 'grade_weight', 'grade_name')
+    )
+    sections_map = {}
+    for sec in Section.objects.filter(grade__school=school, grade__active=True).order_by('section'):
+        sections_map.setdefault(str(sec.grade_id), []).append({'id': sec.id, 'name': sec.section})
+
+    slot_rows = (
+        list(routine.slots.select_related('grade', 'section').order_by('exam_date', 'start_time'))
+        if routine else []
+    )
+    slots_json = [{
+        'grade': s.grade_id,
+        'section': s.section_id or '',
+        'subject': s.subject_name,
+        'date': str(s.nepali_exam_date) if s.nepali_exam_date else '',
+        'start': s.start_time.strftime('%H:%M') if s.start_time else '',
+        'end': s.end_time.strftime('%H:%M') if s.end_time else '',
+        'room': s.room or '',
+    } for s in slot_rows]
+
+    ctx = _nav_context(request)
+    ctx.update({
+        'school': school,
+        'current_session': session,
+        'routine': routine,
+        'is_routine': True,
+        'terms': SchoolTerm.objects.filter(school=school, year=session, active=True).order_by('id'),
+        'grades': grades,
+        'grades_json': [{'id': g.id, 'name': g.grade_name} for g in grades],
+        'sections_json': sections_map,
+        'slots_json': slots_json,
+    })
+    return render(request, 'exam/routine_form.html', ctx)
+
+
+@login_required
+def routine_delete(request, pk):
+    """Delete an exam routine (and its slots via cascade)."""
+    from exam.models import ExamRoutine
+
+    branchuser, error = get_branch_info(request.user)
+    if error:
+        return HttpResponse(error)
+    if request.method != 'POST':
+        return redirect('exam:routine_list')
+    routine = get_object_or_404(ExamRoutine, pk=pk, school=branchuser.school)
+    routine.delete()
+    messages.success(request, 'Exam routine removed.')
+    return redirect('exam:routine_list')

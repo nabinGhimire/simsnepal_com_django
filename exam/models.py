@@ -8,11 +8,15 @@ Shared academic models (EduSession, GradeLevel, SchoolGrade, Section, Subject)
 continue to import from sms.models directly in the views.
 """
 
+from django.contrib.auth.models import User
 from django.db import models
+from nepali_datetime_field.models import NepaliDateField
 from sms.models import (
     SchoolBranch,
     EduSession,
     SchoolGrade,
+    Section,
+    Subject,
     GradeFullMarks,
     LiveResult,
     ResultManagement,
@@ -124,9 +128,107 @@ class GradeResultConfig(models.Model):
         return f"{self.school.name} · {self.year.year} · {self.grade} · {self.assessment_source}"
 
 
+class ExamRoutine(models.Model):
+    """A named exam schedule for one school/session (e.g. "First Terminal 2083").
+
+    Holds the date range and publish flag; the actual per-day, per-grade papers
+    live in :class:`ExamRoutineSlot`. Surfaced read-only on the school calendar.
+    """
+
+    school = models.ForeignKey(
+        SchoolBranch, on_delete=models.CASCADE, related_name="exam_routines"
+    )
+    session = models.ForeignKey(
+        EduSession, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="exam_routines"
+    )
+    term = models.ForeignKey(
+        SchoolTerm, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="exam_routines"
+    )
+    name = models.CharField(max_length=200)
+
+    date_from = models.DateField()
+    date_to = models.DateField()
+    nepali_date_from = NepaliDateField(blank=True, null=True)
+    nepali_date_to = NepaliDateField(blank=True, null=True)
+
+    is_published = models.BooleanField(
+        default=False,
+        help_text="Visible to parents/students once published.",
+    )
+
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, blank=True, null=True,
+        related_name="exam_routines_created"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date_from", "name"]
+        verbose_name = "Exam Routine"
+        verbose_name_plural = "Exam Routines"
+
+    def __str__(self):
+        return self.name
+
+
+class ExamRoutineSlot(models.Model):
+    """One subject paper for a grade/section on one day at a given time.
+
+    Different grades can sit the same paper at different times simply by using
+    separate slot rows (e.g. Grade 9 & 10 at 08:00, the rest at 10:00).
+    ``subject_name`` is free text so schools can type a paper even before their
+    Subject list is configured.
+    """
+
+    routine = models.ForeignKey(
+        ExamRoutine, on_delete=models.CASCADE, related_name="slots"
+    )
+    grade = models.ForeignKey(
+        SchoolGrade, on_delete=models.CASCADE, related_name="exam_routine_slots"
+    )
+    section = models.ForeignKey(
+        Section, on_delete=models.CASCADE, blank=True, null=True,
+        related_name="exam_routine_slots"
+    )
+    subject_name = models.CharField(max_length=200)
+
+    exam_date = models.DateField()
+    nepali_exam_date = NepaliDateField(blank=True, null=True)
+    start_time = models.TimeField()
+    end_time = models.TimeField(blank=True, null=True)
+    room = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ["exam_date", "start_time", "grade__grade_weight"]
+        verbose_name = "Exam Routine Slot"
+        verbose_name_plural = "Exam Routine Slots"
+
+    def __str__(self):
+        return f"{self.grade} · {self.subject_name} · {self.exam_date}"
+
+    @property
+    def class_label(self):
+        label = f"Grade {self.grade.grade_name}"
+        if self.section_id:
+            label += f" - {self.section.section}"
+        return label
+
+    @property
+    def time_label(self):
+        label = self.start_time.strftime('%I:%M %p').lstrip('0')
+        if self.end_time:
+            label += ' – ' + self.end_time.strftime('%I:%M %p').lstrip('0')
+        return label
+
+
 # Re-export SMS models so existing exam.views imports keep working.
 __all__ = [
     "GradeResultConfig",
+    "ExamRoutine",
+    "ExamRoutineSlot",
     "GradeFullMarks",
     "LiveResult",
     "ResultManagement",

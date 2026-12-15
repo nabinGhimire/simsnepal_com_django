@@ -45,6 +45,12 @@ urlpatterns = [
     path('', views.dashboard, name='dashboard'),
     path('dashboard/', _redirect_dashboard, name='dashboard_redirect'),
 
+    # ── Exam Routines ─────────────────────────────────────────────────────────────
+    path('routines/', views.routine_list, name='routine_list'),
+    path('routines/add/', views.routine_edit, name='routine_add'),
+    path('routines/<int:pk>/edit/', views.routine_edit, name='routine_edit'),
+    path('routines/<int:pk>/delete/', views.routine_delete, name='routine_delete'),
+
     # ── Terms ───────────────────────────────────────────────────────────────────
     path('terms/', views.terms_list, name='terms'),
     path('terms/add/', views.terms_list, name='add_term'),

@@ -1,0 +1,73 @@
+{% extends 'exam/base.html' %}
+{% block title %}Exam Routines{% endblock %}
+
+{% block exam_content %}
+<div style="padding:1rem;">
+
+  <!-- Page header -->
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:1rem;">
+    <div>
+      <h2 style="font-size:1.05rem;font-weight:700;color:var(--exam-text-dark);margin:0 0 2px 0;">Exam Routines</h2>
+      <p style="font-size:0.82rem;color:var(--exam-text-muted);margin:0;">
+        Subject-wise date &amp; time schedules. Each routine is shown on the school calendar.
+      </p>
+    </div>
+    <a href="{% url 'exam:routine_add' %}" class="exam-btn exam-btn-primary">
+      <i class="fa-solid fa-plus me-1"></i> Add Routine
+    </a>
+  </div>
+
+  <div class="card" style="border:1px solid var(--exam-border);border-radius:8px;">
+    <div class="table-responsive">
+      <table class="table exam-table mb-0">
+        <thead>
+          <tr>
+            <th>Routine</th>
+            <th>Term</th>
+            <th>Dates (BS)</th>
+            <th class="text-center">Papers</th>
+            <th class="text-center">Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for r in routines %}
+          <tr>
+            <td><strong style="color:var(--exam-text-dark);">{{ r.name }}</strong></td>
+            <td>{{ r.term.term_name|default:"—" }}</td>
+            <td>
+              {% if r.nepali_date_from %}{{ r.nepali_date_from }}{% else %}{{ r.date_from }}{% endif %}
+              &rarr;
+              {% if r.nepali_date_to %}{{ r.nepali_date_to }}{% else %}{{ r.date_to }}{% endif %}
+            </td>
+            <td class="text-center">{{ r.slots.all|length }}</td>
+            <td class="text-center">
+              {% if r.is_published %}
+                <span class="badge-status" style="background:rgba(47,179,68,.12);color:#2fb344;">Published</span>
+              {% else %}
+                <span class="badge-status" style="background:rgba(108,117,125,.12);color:#6c757d;">Draft</span>
+              {% endif %}
+            </td>
+            <td class="text-end" style="white-space:nowrap;">
+              <a href="{% url 'exam:routine_edit' r.id %}" class="exam-btn exam-btn-ghost exam-input-sm">Edit</a>
+              <form method="post" action="{% url 'exam:routine_delete' r.id %}" style="display:inline;"
+                    onsubmit="return confirm('Delete this routine and all its papers?');">
+                {% csrf_token %}
+                <button type="submit" class="exam-btn exam-btn-ghost exam-input-sm" style="color:#e63946;">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center" style="padding:2.5rem;color:var(--exam-text-muted);">
+              No routines yet.
+              <a href="{% url 'exam:routine_add' %}" style="color:var(--exam-primary);">Create the first one</a>.
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock exam_content %}
