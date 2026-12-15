@@ -20,34 +20,19 @@
       {% csrf_token %}
 
       <div style="margin-bottom:24px;">
-        <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:16px;text-transform:uppercase;letter-spacing:0.04em;">Shift Times</h3>
+        <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.04em;">Shifts</h3>
+        <p class="text-muted small" style="margin:0 0 4px 0;">
+          Shifts (Morning / Day / Evening, etc.) are managed separately so each shift can carry its own
+          time range and period duration.
+        </p>
+        <a href="{% url 'timetable:shift_list' %}" class="tt-btn tt-btn-ghost" style="font-size:0.8rem;"><i class="ti ti-settings me-1"></i> Manage Shifts</a>
+      </div>
 
-        <div class="row g-3">
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Morning Start</label>
-            <input type="time" name="shift_morning_start" class="tt-input" value="{{ settings.shift_morning_start }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Morning End</label>
-            <input type="time" name="shift_morning_end" class="tt-input" value="{{ settings.shift_morning_end }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Day Start</label>
-            <input type="time" name="shift_day_start" class="tt-input" value="{{ settings.shift_day_start }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Day End</label>
-            <input type="time" name="shift_day_end" class="tt-input" value="{{ settings.shift_day_end }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Evening Start</label>
-            <input type="time" name="shift_evening_start" class="tt-input" value="{{ settings.shift_evening_start }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-          <div class="col-4">
-            <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Evening End</label>
-            <input type="time" name="shift_evening_end" class="tt-input" value="{{ settings.shift_evening_end }}" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          </div>
-        </div>
+      <div style="margin-bottom:16px;">
+        <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em;">Default Period &amp; Break Rules</h3>
+        <p class="text-muted small" style="margin:0 0 12px 0;">
+          School-wide fallback used when a shift or class structure does not override it.
+        </p>
       </div>
 
       <div class="row g-3">
@@ -66,9 +51,16 @@
       </div>
 
       <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Weekend Days (Bitmask)</label>
-        <input type="number" name="weekend_days" class="tt-input" value="{{ settings.weekend_days }}" min="0" max="127" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-        <p class="text-muted small" style="margin-top:4px;">Mon=1, Tue=2, Wed=4, Thu=8, Fri=16, Sat=32, Sun=64. Use 64 for Sunday only, 32 for Saturday only, 96 for both.</p>
+        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Weekend Days</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          {% for d in weekend_day_options %}
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--tt-text-dark);padding:6px 12px;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);cursor:pointer;">
+            <input type="checkbox" name="weekend_days" value="{{ d.value }}" {% if d.checked %}checked{% endif %}>
+            {{ d.name }}
+          </label>
+          {% endfor %}
+        </div>
+        <p class="text-muted small" style="margin-top:4px;">Days checked here are treated as weekend/holiday and excluded from timetable slots.</p>
       </div>
 
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.5rem;">

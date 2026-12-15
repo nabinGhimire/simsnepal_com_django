@@ -2,6 +2,24 @@
 
 {% block title %}Teachers{% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .tl-avatar {
+    width: 42px; height: 42px; border-radius: 50%; object-fit: cover;
+    border: 1.5px solid var(--tt-border); flex: 0 0 auto;
+  }
+  .tl-avatar-fallback {
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--tt-border); color: var(--tt-text-dark);
+    font-size: 0.8rem; font-weight: 700; letter-spacing: 0.02em;
+  }
+  .tl-card-body { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .tl-name { font-size: 1rem; font-weight: 600; color: var(--tt-text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-meta { font-size: 0.75rem; color: var(--tt-text-muted); }
+</style>
+{% endblock %}
+
 {% block tt_content %}
 <div style="padding:1.25rem;">
 
@@ -20,12 +38,19 @@
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;padding:14px 16px;">
       {% for teacher in teachers %}
-      <a href="{% url 'timetable:teacher_grid' teacher_id=teacher.id %}" class="tt-card" style="padding:14px 16px;text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
-        <div>
-          <div style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);">{{ teacher.teacher.get_full_name|default:teacher.teacher.username }}</div>
-          <div style="font-size:0.75rem;color:var(--tt-text-muted);">{{ teacher.teacher.username }} &bull; ID {{ teacher.id }}</div>
+      <a href="{% url 'timetable:teacher_grid' teacher_id=teacher.id %}" class="tt-card" style="padding:12px 14px;text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;gap:10px;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
+        <div class="tl-card-body">
+          {% if teacher.teacher.hamro_profile.avatar_url %}
+            <img src="{{ teacher.teacher.hamro_profile.avatar_url }}" class="tl-avatar" alt="{{ teacher.teacher.get_full_name|default:teacher.teacher.username }}">
+          {% else %}
+            <span class="tl-avatar tl-avatar-fallback">{% if teacher.teacher.first_name or teacher.teacher.last_name %}{{ teacher.teacher.first_name|slice:":1"|upper }}{{ teacher.teacher.last_name|slice:":1"|upper }}{% else %}{{ teacher.teacher.username|slice:":2"|upper }}{% endif %}</span>
+          {% endif %}
+          <div style="min-width:0;">
+            <div class="tl-name">{{ teacher.teacher.get_full_name|default:teacher.teacher.username }}</div>
+            <div class="tl-meta">{{ teacher.teacher.username }} &bull; ID {{ teacher.id }}</div>
+          </div>
         </div>
-        <span style="font-size:0.75rem;color:var(--tt-primary);font-weight:600;">View Timetable <i class="ti ti-chevron-right ms-1"></i></span>
+        <span style="font-size:0.75rem;color:var(--tt-primary);font-weight:600;flex:0 0 auto;">View <i class="ti ti-chevron-right ms-1"></i></span>
       </a>
       {% endfor %}
     </div>

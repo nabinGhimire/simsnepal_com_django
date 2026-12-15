@@ -13,10 +13,13 @@ urlpatterns = [
 
     # Management
     path('manage/', views.timetable_management, name='management'),
+    path('manage/builder/', views.timetable_builder, name='builder'),
     path('manage/profiles/', views.profile_list, name='profile_list'),
     path('manage/profiles/add/', views.profile_add, name='profile_add'),
+    path('manage/profiles/<int:profile_id>/edit/', views.profile_edit, name='profile_edit'),
     path('manage/profiles/<int:profile_id>/periods/', views.profile_periods, name='profile_periods'),
     path('manage/profiles/<int:profile_id>/periods/add/', views.period_add, name='period_add'),
+    path('manage/grade-schedules/', views.grade_schedules, name='grade_schedules'),
     path('manage/versions/', views.version_list, name='version_list'),
     path('manage/versions/add/', views.version_add, name='version_add'),
     path('manage/sections/<int:section_id>/entries/', views.entry_list, name='entry_list'),
@@ -26,11 +29,14 @@ urlpatterns = [
     path('manage/exceptions/', views.exception_list, name='exception_list'),
     path('manage/exceptions/add/', views.exception_add, name='exception_add'),
 
-    # Grade Structures (standard class schedules per grade/shift)
-    path('manage/structures/', views.grade_structure_list, name='grade_structure_list'),
-    path('manage/structures/add/', views.grade_structure_add, name='grade_structure_add'),
-    path('manage/structures/<int:structure_id>/periods/', views.grade_structure_periods, name='grade_structure_periods'),
-    path('manage/structures/<int:structure_id>/periods/add/', views.grade_structure_period_add, name='grade_structure_period_add'),
+    # Substitutions (covering teachers for absent staff, driven by HRMS)
+    path('substitutions/', views.substitutions, name='substitutions'),
+
+    # Shifts (school-defined: Morning / Day / Evening / custom)
+    path('manage/shifts/', views.shift_list, name='shift_list'),
+    path('manage/shifts/add/', views.shift_add, name='shift_add'),
+    path('manage/shifts/<int:shift_id>/edit/', views.shift_edit, name='shift_edit'),
+    path('manage/shifts/<int:shift_id>/delete/', views.shift_delete, name='shift_delete'),
 
     # School-Level Timetable Settings (global shifts, class times, etc.)
     path('manage/settings/', views.school_settings, name='school_settings'),

@@ -202,6 +202,9 @@
       <p>Week {{ week_start_bs }} to {{ week_end_bs }} (BS) &bull; School {{ school_id }}</p>
     </div>
     <div class="tt-actions-bar">
+      <a href="{% url 'timetable:builder' %}?section={{ section.id }}" class="tt-btn tt-btn-primary">
+        <i class="ti ti-wand me-1"></i> Edit Timetable
+      </a>
       <a href="{% url 'timetable:section_grid' section_id=section.id %}?week={{ prev_week_bs }}" class="tt-btn tt-btn-secondary">
         <i class="ti ti-chevron-left me-1"></i> Prev Week
       </a>
@@ -228,48 +231,6 @@
   </div>
   {% endif %}
 
-  <!-- Subjects & Teachers Summary -->
-  <div class="tt-summary-card">
-    <div class="tt-summary-header">Subjects &amp; Teachers</div>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-      {% for row in period_list %}
-      {% for cell in row.cells %}
-      {% if cell and not cell.is_span_continued and cell.source != 'cancelled' and cell.source != 'exception' %}
-      <span class="tt-subject-badge">
-        {{ cell.subject_name }}
-        <span class="teacher-name">({{ cell.teacher_name }})</span>
-      </span>
-      {% endif %}
-      {% endfor %}
-      {% endfor %}
-    </div>
-    <p style="font-size:0.75rem;color:var(--tt-text-muted);margin-top:8px;margin-bottom:0;">
-      Each subject shows its assigned teacher. Cancelled and exception cells are highlighted in the weekly grid below.
-    </p>
-  </div>
-
-  <!-- Summary Stats -->
-  <div class="row row-cols-md-3 row-cols-sm-2 row-cols-1 g-3 mb-3">
-    <div class="col">
-      <div class="tt-summary-card" style="padding:1rem;">
-        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Total Periods</div>
-        <div style="font-size:1.5rem;font-weight:700;color:var(--tt-text-dark);">{{ period_list|length }}</div>
-      </div>
-    </div>
-    <div class="col">
-      <div class="tt-summary-card" style="padding:1rem;">
-        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Base Entries</div>
-        <div style="font-size:1.5rem;font-weight:700;color:#2fb344;">{{ base_count }}</div>
-      </div>
-    </div>
-    <div class="col">
-      <div class="tt-summary-card" style="padding:1rem;">
-        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Exceptions</div>
-        <div style="font-size:1.5rem;font-weight:700;color:#f76707;">{{ exception_count }}</div>
-      </div>
-    </div>
-  </div>
-
   <!-- Weekly Grid -->
   <div class="tt-grid-wrap">
     <table class="tt-grid-table">
@@ -277,7 +238,7 @@
         <tr>
           <th class="tt-period-col">Period</th>
           {% for d in days %}
-          <th class="day-header{{ d.is_weekend }} weekend">{{ d.name }}<br><span class="small">{{ d.bs }}</span></th>
+          <th class="day-header">{{ d.name }}<br><span class="small">{{ d.bs }}</span></th>
           {% endfor %}
         </tr>
       </thead>
@@ -315,6 +276,48 @@
         {% endfor %}
       </tbody>
     </table>
+  </div>
+
+  <!-- Subjects & Teachers Summary -->
+  <div class="tt-summary-card">
+    <div class="tt-summary-header">Subjects &amp; Teachers</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+      {% for row in period_list %}
+      {% for cell in row.cells %}
+      {% if cell and not cell.is_span_continued and cell.source != 'cancelled' and cell.source != 'exception' %}
+      <span class="tt-subject-badge">
+        {{ cell.subject_name }}
+        <span class="teacher-name">({{ cell.teacher_name }})</span>
+      </span>
+      {% endif %}
+      {% endfor %}
+      {% endfor %}
+    </div>
+    <p style="font-size:0.75rem;color:var(--tt-text-muted);margin-top:8px;margin-bottom:0;">
+      Each subject shows its assigned teacher. Cancelled and exception cells are highlighted in the weekly grid above.
+    </p>
+  </div>
+
+  <!-- Summary Stats -->
+  <div class="row row-cols-md-3 row-cols-sm-2 row-cols-1 g-3 mb-3">
+    <div class="col">
+      <div class="tt-summary-card" style="padding:1rem;">
+        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Total Periods</div>
+        <div style="font-size:1.5rem;font-weight:700;color:var(--tt-text-dark);">{{ period_list|length }}</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="tt-summary-card" style="padding:1rem;">
+        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Base Entries</div>
+        <div style="font-size:1.5rem;font-weight:700;color:#2fb344;">{{ base_count }}</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="tt-summary-card" style="padding:1rem;">
+        <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);margin-bottom:6px;">Exceptions</div>
+        <div style="font-size:1.5rem;font-weight:700;color:#f76707;">{{ exception_count }}</div>
+      </div>
+    </div>
   </div>
 
   <!-- Exceptions This Week -->

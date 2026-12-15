@@ -148,3 +148,55 @@ def _could_coincide(a: TimetableEntry, b: TimetableEntry) -> bool:
     if a.days_of_week is not None and b.days_of_week is not None:
         return bool(a.days_of_week & b.days_of_week)
     return True
+
+
+def _interval(period, period_span: int, sorted_class_periods: list):
+    """Return (start, end) for a slot, honouring its span within the profile."""
+    idx = {p.id: i for i, p in enumerate(sorted_class_periods)}
+    i = idx.get(period.id)
+    if i is None:
+        return period.start_time, period.end_time
+    j = min(i + max(period_span, 1) - 1, len(sorted_class_periods) - 1)
+    return sorted_class_periods[i].start_time, sorted_class_periods[j].end_time
+
+
+def find_clash(
+    version: TimetableVersion,
+    *,
+    teacher_id: int,
+    period,
+    days_of_week: int,
+    period_span: int = 1,
+    exclude_section_id=None,
+    exclude_entry_id=None,
+):
+    """
+    Return the first existing entry that a proposed (teacher, period, day)
+    slot would clash with, or None.
+
+    A clash = same teacher, a shared recurrence day, and overlapping span
+    intervals. ``exclude_section_id`` ignores the section being rebuilt so a
+    grid re-save does not clash with its own previous entries.
+    """
+    new_periods = list(period.profile.periods.filter(period_type='class').order_by('sequence'))
+    new_start, new_end = _interval(period, period_span, new_periods)
+
+    qs = (
+        TimetableEntry.objects
+        .filter(version=version, teacher_id=teacher_id, archived_at__isnull=True)
+        .select_related('period', 'period__profile')
+    )
+    if exclude_section_id is not None:
+        qs = qs.exclude(section_id=exclude_section_id)
+    if exclude_entry_id is not None:
+        qs = qs.exclude(pk=exclude_entry_id)
+
+    for e in qs:
+        if days_of_week is not None and e.days_of_week is not None:
+            if not (days_of_week & e.days_of_week):
+                continue
+        e_periods = list(e.period.profile.periods.filter(period_type='class').order_by('sequence'))
+        e_start, e_end = _interval(e.period, e.period_span, e_periods)
+        if _intervals_overlap(new_start, new_end, e_start, e_end):
+            return e
+    return None

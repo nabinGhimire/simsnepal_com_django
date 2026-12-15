@@ -2,95 +2,288 @@
 
 {% block title %}Add Exception{% endblock %}
 
-{% block tt_content %}
-<div style="padding:1.25rem;">
+{% block extra_css %}
+{{ block.super }}
+<link href="https://cdn.hamro.com/hamro/css/nepali.datepicker.v4.0.1.min.css" rel="stylesheet"/>
+<style>
+  .ex-wrap { padding: 1.25rem; }
+  .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .ex-title { font-size: 1.4rem; font-weight: 700; color: var(--tt-text-dark); margin: 0; }
+  .ex-sub { font-size: 0.85rem; color: var(--tt-text-muted); margin: 2px 0 0 0; }
+  .ex-card { background: var(--tt-card-bg); border: 1px solid var(--tt-border); border-radius: var(--tt-radius); box-shadow: var(--tt-shadow); max-width: 720px; }
+  .ex-form { padding: 20px; }
+  .ex-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--tt-text-dark); margin-bottom: 6px; }
+  .ex-hint { font-size: 0.72rem; color: var(--tt-text-muted); margin: 4px 0 0 0; }
+  .ex-field { margin-bottom: 1rem; }
+  .ex-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ex-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ex-chip { position: relative; cursor: pointer; }
+  .ex-chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .ex-chip .box { border: 1px solid var(--tt-border); border-radius: 8px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; height: 100%; transition: border-color .15s, background .15s; }
+  .ex-chip input:checked + .box { border-color: var(--tt-primary); background: rgba(99, 102, 241, 0.06); }
+  .ex-chip .ic { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; background: var(--tt-border); color: var(--tt-primary); display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+  .ex-chip .t { font-size: 0.85rem; font-weight: 600; color: var(--tt-text-dark); display: block; }
+  .ex-chip .d { font-size: 0.72rem; color: var(--tt-text-muted); }
+  .ex-select, .ex-text { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid var(--tt-border); border-radius: 6px; background: var(--tt-card-bg); color: var(--tt-text-dark); font-size: 0.85rem; }
+  .ex-days { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ex-days label { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--tt-text-dark); border: 1px solid var(--tt-border); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  .ex-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.5rem; }
+</style>
+{% endblock %}
 
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
+{% block tt_content %}
+<div class="ex-wrap">
+
+  <div class="ex-head">
     <div>
-      <h2 style="font-size:1.4rem;font-weight:700;color:var(--tt-text-dark);margin:0;">Add Timetable Exception</h2>
-      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Cancel, replace, or add periods for specific date ranges.</p>
+      <h2 class="ex-title">Add Timetable Exception</h2>
+      <p class="ex-sub">Adjust the timetable for specific dates — cancel, replace, or add a class, or close the day.</p>
     </div>
     <a href="{% url 'timetable:exception_list' %}" class="tt-btn tt-btn-primary"><i class="ti ti-arrow-left me-1"></i> Back</a>
   </div>
 
-  <div class="tt-card" style="max-width:700px;">
-    <form method="POST" style="padding:20px;">
+  <div class="ex-card">
+    <form method="POST" class="ex-form" id="exception-form">
       {% csrf_token %}
 
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Exception Kind</label>
-        <select name="kind" class="tt-input" required style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          <option value="cancel">Cancel Period</option>
-          <option value="replace">Replace Period</option>
-          <option value="whole_day">Whole Day (Holiday)</option>
-          <option value="add">Add Special Class</option>
+      {# 1 ── What #}
+      <div class="ex-field">
+        <span class="ex-label">What do you want to do?</span>
+        <div class="ex-chips">
+          <label class="ex-chip">
+            <input type="radio" name="kind" value="cancel" checked>
+            <span class="box">
+              <span class="ic"><i class="ti ti-calendar-x"></i></span>
+              <span><span class="t">Cancel a class period</span><span class="d">Remove a period on the chosen dates.</span></span>
+            </span>
+          </label>
+          <label class="ex-chip">
+            <input type="radio" name="kind" value="replace">
+            <span class="box">
+              <span class="ic"><i class="ti ti-replace"></i></span>
+              <span><span class="t">Replace a class period</span><span class="d">Swap the subject and/or teacher.</span></span>
+            </span>
+          </label>
+          <label class="ex-chip">
+            <input type="radio" name="kind" value="add">
+            <span class="box">
+              <span class="ic"><i class="ti ti-calendar-plus"></i></span>
+              <span><span class="t">Add a special class</span><span class="d">Schedule an extra period, even on a holiday.</span></span>
+            </span>
+          </label>
+          <label class="ex-chip">
+            <input type="radio" name="kind" value="whole_day">
+            <span class="box">
+              <span class="ic"><i class="ti ti-calendar-off"></i></span>
+              <span><span class="t">Close the whole day</span><span class="d">No classes for the target on these dates.</span></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      {# 2 ── Who #}
+      <div class="ex-field ex-grid2">
+        <div>
+          <label class="ex-label" for="scope">Who does it affect?</label>
+          <select class="ex-select" name="scope" id="scope">
+            <option value="section">A specific section</option>
+            <option value="class">A class (all sections of a grade)</option>
+            <option value="school">The whole school</option>
+          </select>
+        </div>
+        <div id="target-wrap">
+          <label class="ex-label" for="target">Target</label>
+          <select class="ex-select" name="scope_id" id="target">
+            {% for s in sections %}
+            <option value="{{ s.id }}">{{ s.grade.grade_name }} &middot; {{ s.section }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      {# 3 ── When #}
+      <div class="ex-field ex-grid2">
+        <div>
+          <label class="ex-label" for="date_from">From (BS)</label>
+          <input type="text" class="ex-text" name="date_from" id="date_from" placeholder="YYYY-MM-DD" readonly autocomplete="off" required>
+        </div>
+        <div>
+          <label class="ex-label" for="date_to">To (BS)</label>
+          <input type="text" class="ex-text" name="date_to" id="date_to" placeholder="YYYY-MM-DD" readonly autocomplete="off">
+        </div>
+      </div>
+
+      {# 4 ── Which period / subject / teacher #}
+      <div class="ex-field" data-show="cancel,replace,add">
+        <label class="ex-label" for="period">Which class period?</label>
+        <select class="ex-select" name="period_id" id="period">
+          <option value="">Choose a period&hellip;</option>
         </select>
+        <p class="ex-hint">Periods come from the grade&rsquo;s schedule template. Pick the target above first.</p>
       </div>
 
-      <div style="background:var(--tt-border);padding:12px;border-radius:6px;margin-top:1rem;font-size:0.8rem;color:var(--tt-text-muted);">
-        <strong style="color:var(--tt-text-dark);">Special classes on holidays:</strong> Choose "Add Special Class" on a holiday date to schedule classes that run even when the school is closed.<br>
-        <strong>Weekend holidays:</strong> Create a whole-day exception on any Sunday or Saturday for weekend closure.
+      <div class="ex-field ex-grid2" data-show="replace,add">
+        <div>
+          <label class="ex-label" for="subject">Subject</label>
+          <select class="ex-select" name="subject_id" id="subject">
+            <option value="">&mdash; Same as scheduled &mdash;</option>
+          </select>
+        </div>
+        <div>
+          <label class="ex-label" for="teacher">Teacher</label>
+          <select class="ex-select" name="teacher_id" id="teacher">
+            <option value="">&mdash; Same as scheduled &mdash;</option>
+          </select>
+        </div>
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Scope</label>
-        <select name="scope" class="tt-input" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          <option value="section">Section</option>
-          <option value="class">Class (Grade)</option>
-          <option value="school">School</option>
-        </select>
+      <div class="ex-field" data-show="replace,add">
+        <label class="ex-label" for="room">Room (optional)</label>
+        <input type="number" class="ex-text" name="room_id" id="room" placeholder="Room / hall number" min="0">
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Scope ID</label>
-        <select name="scope_id" class="tt-input" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-          {% for s in sections %}
-          <option value="{{ s.id }}">{{ s.grade.grade_name }} {{ s.section }}</option>
+      {# 5 ── Repeat #}
+      <div class="ex-field">
+        <span class="ex-label">Repeat on</span>
+        <div class="ex-days">
+          {% for d in weekday_options %}
+          <label><input type="checkbox" name="days" value="{{ d.value }}"> {{ d.name }}</label>
           {% endfor %}
-        </select>
+        </div>
+        <p class="ex-hint">Leave all unticked to apply to every day in the range.</p>
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Date From (BS)</label>
-        <input type="text" name="date_from" class="tt-input" placeholder="2083-01-01" required style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
+      {# 6 ── Reason #}
+      <div class="ex-field">
+        <label class="ex-label" for="reason">Reason</label>
+        <textarea class="ex-text" name="reason" id="reason" rows="2" placeholder="e.g. Teacher on leave, sports day&hellip;" required></textarea>
       </div>
 
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Date To (BS)</label>
-        <input type="text" name="date_to" class="tt-input" placeholder="2083-01-01" required style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Period ID</label>
-        <input type="number" name="period_id" class="tt-input" placeholder="Optional period ID" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Subject ID</label>
-        <input type="number" name="subject_id" class="tt-input" placeholder="Optional subject ID" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Teacher ID</label>
-        <input type="number" name="teacher_id" class="tt-input" placeholder="Optional teacher ID" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Days of Week (bitmask)</label>
-        <input type="text" name="days_of_week" class="tt-input" placeholder="Optional bitmask (Mon=1..Sat=32)" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-      </div>
-
-      <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Reason</label>
-        <textarea name="reason" class="tt-input" placeholder="Reason for this exception..." rows="2" required style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;"></textarea>
-      </div>
-
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:1.5rem;">
-        <a href="{% url 'timetable:exception_list' %}" class="tt-btn tt-btn-ghost" style="font-size:0.85rem;">Cancel</a>
-        <button type="submit" class="tt-btn tt-btn-primary" style="font-size:0.85rem;">Create Exception</button>
+      <div class="ex-actions">
+        <a href="{% url 'timetable:exception_list' %}" class="tt-btn tt-btn-ghost">Cancel</a>
+        <button type="submit" class="tt-btn tt-btn-primary">Create Exception</button>
       </div>
     </form>
   </div>
 
 </div>
+
+{{ grades_json|json_script:"grades-json" }}
+{{ sections_json|json_script:"sections-json" }}
+{{ grade_data_json|json_script:"grade-data-json" }}
+
+<script src="https://cdn.hamro.com/hamro/js/nepali.datepicker.v4.0.1.min.js" type="text/javascript"></script>
+<script>
+(function () {
+  function parseJson(id, fallback) {
+    var el = document.getElementById(id);
+    if (!el) return fallback;
+    try { return JSON.parse(el.textContent); } catch (e) { return fallback; }
+  }
+
+  var grades = parseJson('grades-json', []);
+  var sections = parseJson('sections-json', []);
+  var gradeData = parseJson('grade-data-json', {});
+
+  var scope = document.getElementById('scope');
+  var target = document.getElementById('target');
+  var targetWrap = document.getElementById('target-wrap');
+  var period = document.getElementById('period');
+  var subject = document.getElementById('subject');
+  var teacher = document.getElementById('teacher');
+
+  function fillSelect(sel, items, placeholder) {
+    if (!sel) return;
+    sel.innerHTML = '';
+    var ph = document.createElement('option');
+    ph.value = '';
+    ph.textContent = placeholder;
+    sel.appendChild(ph);
+    (items || []).forEach(function (o) {
+      var opt = document.createElement('option');
+      opt.value = o.id;
+      opt.textContent = o.name || o.label || o.id;
+      sel.appendChild(opt);
+    });
+  }
+
+  function currentGradeId() {
+    if (!target || !target.value) return null;
+    if (scope.value === 'class') return String(target.value);
+    if (scope.value === 'section') {
+      var match = sections.filter(function (x) { return String(x.id) === String(target.value); })[0];
+      return match ? String(match.grade_id) : null;
+    }
+    return null;
+  }
+
+  function fillTarget() {
+    if (scope.value === 'school') {
+      targetWrap.style.display = 'none';
+      target.value = '';
+    } else {
+      targetWrap.style.display = '';
+      var list = scope.value === 'class' ? grades : sections;
+      fillSelect(target, list, scope.value === 'class' ? 'Choose a class\u2026' : 'Choose a section\u2026');
+    }
+    fillPeriods();
+  }
+
+  function fillPeriods() {
+    var gid = currentGradeId();
+    var data = (gid && gradeData[gid]) ? gradeData[gid] : {};
+    var periods = (data.periods || []).map(function (p) {
+      return { id: p.id, name: p.label + '  (' + p.time + ')' };
+    });
+    fillSelect(period, periods, 'Choose a period\u2026');
+    fillSelect(subject, data.subjects || [], '\u2014 Same as scheduled \u2014');
+    fillSelect(teacher, data.teachers || [], '\u2014 Same as scheduled \u2014');
+    if (subject) subject.dataset.map = JSON.stringify(data.subject_teachers || {});
+    applyKind();
+  }
+
+  function applyKind() {
+    var checked = document.querySelector('input[name="kind"]:checked');
+    var kind = checked ? checked.value : 'cancel';
+    document.querySelectorAll('[data-show]').forEach(function (el) {
+      var show = el.getAttribute('data-show').split(',').indexOf(kind) !== -1;
+      el.style.display = show ? '' : 'none';
+    });
+  }
+
+  if (subject) {
+    subject.addEventListener('change', function () {
+      var map = {};
+      try { map = JSON.parse(this.dataset.map || '{}'); } catch (e) {}
+      var tid = map[String(this.value)];
+      if (tid && teacher) teacher.value = String(tid);
+    });
+  }
+
+  document.querySelectorAll('input[name="kind"]').forEach(function (r) {
+    r.addEventListener('change', applyKind);
+  });
+  if (scope) scope.addEventListener('change', fillTarget);
+  if (target) target.addEventListener('change', fillPeriods);
+
+  document.addEventListener('DOMContentLoaded', function () {
+    ['date_from', 'date_to'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && typeof el.nepaliDatePicker === 'function') {
+        el.nepaliDatePicker({
+          ndpYear: true, ndpMonth: true, ndpYearCount: 20, readOnlyInput: true,
+          onChange: function () {
+            var from = document.getElementById('date_from');
+            var to = document.getElementById('date_to');
+            if (id === 'date_from' && to && !to.value && from && from.value) {
+              to.value = from.value;
+            }
+          }
+        });
+      }
+    });
+    fillTarget();
+  });
+})();
+</script>
 {% endblock %}

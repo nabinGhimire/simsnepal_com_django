@@ -123,14 +123,23 @@ def _exception_matches_date(exc: TimetableException, bs_date: str, ad_date: date
     return True
 
 
-def _scope_matches(exc: TimetableException, section_id: int) -> bool:
-    """Return True if this exception's scope covers the given section."""
+def _scope_matches(exc: TimetableException, section_id: int,
+                   grade_id: Optional[int] = None,
+                   level_id: Optional[int] = None) -> bool:
+    """Return True if this exception's scope covers the given section.
+
+    Narrowness precedence: section > class(=grade) > grade(=level) > school.
+    ``class`` scopes to a SchoolGrade (all its sections); ``grade`` scopes to
+    a GradeLevel (all grades in that level).
+    """
     if exc.scope == 'school':
         return True
     if exc.scope == 'section':
         return exc.scope_id == section_id
-    # 'class' and 'grade' require the caller to pass a grade/level lookup;
-    # for now treat them as matching — the app layer narrows further if needed.
+    if exc.scope == 'class':
+        return grade_id is not None and exc.scope_id == grade_id
+    if exc.scope == 'grade':
+        return level_id is not None and exc.scope_id == level_id
     return True
 
 
@@ -246,9 +255,25 @@ def resolve(
         )
         .order_by('scope')  # section > class > grade > school (narrowest first)
     )
+
+    # Resolve the section's grade + level so class/grade-scoped exceptions can
+    # be narrowed correctly (only queried when such a scope is in play).
+    grade_id = level_id = None
+    if any(c.scope in ('class', 'grade') for c in candidates):
+        from sms.models import Section
+        row = (
+            Section.objects.filter(pk=section_id)
+            .values('grade_id', 'grade__level_id')
+            .first()
+        )
+        if row:
+            grade_id = row['grade_id']
+            level_id = row['grade__level_id']
+
     active_exceptions = [
         exc for exc in candidates
-        if _exception_matches_date(exc, bs_date, ad_date) and _scope_matches(exc, section_id)
+        if _exception_matches_date(exc, bs_date, ad_date)
+        and _scope_matches(exc, section_id, grade_id, level_id)
     ]
 
     # ── Step 4: apply exceptions ───────────────────────────────────────────────

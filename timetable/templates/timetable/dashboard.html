@@ -2,6 +2,76 @@
 
 {% block title %}Timetable Dashboard{% if school %} · {{ school.name }}{% endif %}{% endblock %}
 
+{% block extra_css %}
+{{ block.super }}
+<style>
+  /* School master sheet (Excel-style grid) — mirrors grid.html */
+  .tt-grid-scroll { overflow-x: auto; }
+  .tt-grid-table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 0.82rem;
+  }
+  .tt-grid-table th,
+  .tt-grid-table td {
+    border: 1px solid rgba(0,0,0,0.06);
+    padding: 0.55rem 0.65rem;
+    vertical-align: middle;
+    text-align: center;
+  }
+  .tt-grid-table th {
+    background: #f8f9fa;
+    font-weight: 700;
+    color: var(--tt-text-dark);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    white-space: nowrap;
+  }
+  [data-theme="dark"] .tt-grid-table th { background: #2a2f3a; }
+  .tt-grid-table td { background: #fff; height: 60px; }
+  [data-theme="dark"] .tt-grid-table td { background: #232934; }
+  .tt-class-col {
+    background: #f8f9fa !important;
+    font-weight: 700;
+    color: var(--tt-text-dark);
+    width: 150px;
+    min-width: 150px;
+    text-align: left !important;
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 4;
+  }
+  [data-theme="dark"] .tt-class-col { background: #2a2f3a !important; }
+  .tt-cell-base { background: #ffffff !important; }
+  .tt-cell-exception { background: #fff3cd !important; border-left: 4px solid #ffc107 !important; }
+  .tt-cell-cancelled { background: #f8d7da !important; color: #d63939 !important; font-style: italic !important; }
+  .tt-cell-empty { background: #f1f3f5 !important; color: var(--tt-text-muted); }
+  [data-theme="dark"] .tt-cell-base { background: #232934 !important; }
+  [data-theme="dark"] .tt-cell-empty { background: #1a1b26 !important; }
+  .tt-subject-name {
+    font-weight: 700;
+    display: block;
+    font-size: 0.8rem;
+    color: var(--tt-text-dark);
+  }
+  .tt-teacher-name {
+    font-size: 0.72rem;
+    color: var(--tt-text-muted);
+    display: block;
+    margin-top: 1px;
+  }
+  @media (max-width: 768px) {
+    .tt-grid-table { font-size: 0.75rem; }
+    .tt-grid-table th, .tt-grid-table td { padding: 0.4rem 0.5rem; font-size: 0.75rem; }
+  }
+</style>
+{% endblock %}
+
 {% block tt_content %}
 <div style="padding:1.25rem;">
 
@@ -9,13 +79,120 @@
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
     <div>
       <h2 style="font-size:1.4rem;font-weight:700;color:var(--tt-text-dark);margin:0;">Timetable Dashboard</h2>
-      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Manage school timetables, versions, and exceptions</p>
+      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Published school timetable &mdash; rows are classes, columns are periods.</p>
     </div>
     <div style="display:flex;gap:8px;">
       {% if sections %}
       <a href="{% url 'timetable:section_grid' section_id=sections.first.id %}" class="tt-btn tt-btn-primary"><i class="fa-solid fa-school"></i> Open Section Timetable</a>
       {% endif %}
+      <a href="{% url 'timetable:management' %}" class="tt-btn"><i class="fa-solid fa-sliders"></i> Manage Shifts &amp; Structures</a>
     </div>
+  </div>
+
+  <!-- Absent staff banner (from HRMS) -->
+  {% if absent_count %}
+  <div class="tt-card" style="margin-bottom:1rem;padding:12px 16px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;border-left:4px solid var(--tt-danger);">
+    <span style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-danger);display:inline-flex;align-items:center;gap:6px;">
+      <i class="fa-solid fa-user-slash"></i> Absent today ({{ absent_count }})
+    </span>
+    {% for rec in absent_today %}
+    <span class="stat-pill" style="background:rgba(230,57,70,0.08);color:var(--tt-text-dark);">
+      {{ rec.staff.full_name|default:"Staff" }}
+      {% if rec.status == 'leave' %}<span style="color:var(--tt-warning);font-weight:700;">&middot; Leave</span>{% endif %}
+    </span>
+    {% endfor %}
+    <a href="{% url 'timetable:substitutions' %}" class="tt-btn tt-btn-primary" style="margin-left:auto;font-size:0.75rem;padding:4px 10px;">
+      <i class="fa-solid fa-user-clock"></i> Assign Substitutes
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Published Grade Master Sheet (Excel-style) -->
+  <div class="tt-card" style="margin-bottom:1.5rem;overflow:hidden;">
+    <div style="padding:10px 16px;border-bottom:1px solid var(--tt-border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span style="font-size:0.8rem;font-weight:700;color:var(--tt-text-dark);display:flex;align-items:center;gap:6px;">
+        <i class="fa-solid fa-table-columns" style="color:var(--tt-primary);"></i>
+        {% if is_today %}Today&rsquo;s Timetable{% else %}Timetable{% endif %} · {{ day_weekday_name }} · BS {{ day_bs_str }}
+        {% if is_weekend %}<span style="font-size:0.66rem;font-weight:700;color:#f76707;background:rgba(247,103,7,0.12);padding:2px 6px;border-radius:4px;letter-spacing:0.04em;">WEEKEND</span>{% endif %}
+      </span>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <a href="{{ prev_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;"><i class="fa-solid fa-chevron-left"></i> Yesterday</a>
+        {% if not is_today %}<a href="{{ today_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;">Today</a>{% endif %}
+        <a href="{{ next_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;">Tomorrow <i class="fa-solid fa-chevron-right"></i></a>
+      </div>
+    </div>
+
+    {% if has_any_cell %}
+      {% for sheet in sheets %}
+      {% if sheet.periods %}
+      <div style="border-top:1px solid var(--tt-border);">
+        <div style="padding:8px 16px;background:rgba(99,102,241,0.05);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:0.78rem;font-weight:700;color:var(--tt-text-dark);">
+            <i class="fa-solid fa-clock" style="color:var(--tt-primary);"></i>
+            {{ sheet.shift.name|default:"Unassigned schedule" }}
+          </span>
+          {% if sheet.profile.time_range_display %}
+          <span class="stat-pill" style="font-size:0.68rem;">{{ sheet.profile.time_range_display }}</span>
+          {% endif %}
+          <span style="font-size:0.7rem;color:var(--tt-text-muted);">{{ sheet.profile.name|default:"&mdash;" }}</span>
+        </div>
+        <div class="tt-grid-scroll">
+          <table class="tt-grid-table">
+            <thead>
+              <tr>
+                <th class="tt-class-col">Class</th>
+                {% for p in sheet.periods %}
+                <th>{{ p.label }}<br><span style="font-weight:600;color:var(--tt-text-muted);">{{ p.start_time }}&ndash;{{ p.end_time }}</span></th>
+                {% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in sheet.rows %}
+              <tr>
+                <td class="tt-class-col">{{ row.section.grade.grade_name }} {{ row.section.section }}</td>
+                {% for cell in row.cells %}
+                {% if not cell %}
+                <td class="tt-cell-empty">&mdash;</td>
+                {% elif cell.is_span_continued %}
+                <td style="display:none;"></td>
+                {% elif cell.source == 'cancelled' %}
+                <td class="tt-cell-cancelled" title="{{ cell.reason|default:'Cancelled' }}" {% if cell.colspan > 1 %}colspan="{{ cell.colspan }}"{% endif %}>
+                  <span class="tt-subject-name">Cancelled</span>
+                  {% if cell.reason %}<span class="tt-teacher-name">{{ cell.reason }}</span>{% endif %}
+                </td>
+                {% elif cell.source == 'exception' %}
+                <td class="tt-cell-exception" title="{{ cell.reason|default:'' }}" {% if cell.colspan > 1 %}colspan="{{ cell.colspan }}"{% endif %}>
+                  <span class="tt-subject-name">{{ cell.subject_name }}</span>
+                  <span class="tt-teacher-name">{{ cell.teacher_name }}</span>
+                  {% if cell.reason %}<span class="tt-teacher-name" style="color:#8a6d00;font-weight:600;">{{ cell.reason }}</span>{% endif %}
+                </td>
+                {% else %}
+                <td class="tt-cell-base" {% if cell.colspan > 1 %}colspan="{{ cell.colspan }}"{% endif %}>
+                  <span class="tt-subject-name">{{ cell.subject_name }}</span>
+                  <span class="tt-teacher-name">{{ cell.teacher_name }}</span>
+                </td>
+                {% endif %}
+                {% endfor %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {% endif %}
+      {% endfor %}
+    {% else %}
+    <div style="text-align:center;color:var(--tt-text-muted);padding:32px;">
+      <i class="fa-solid fa-mug-hot" style="font-size:1.4rem;display:block;margin-bottom:6px;opacity:0.6;"></i>
+      {% if is_weekend %}
+      No classes on {{ day_weekday_name }} &mdash; it&rsquo;s a weekend.
+      {% elif not sheet_sections %}
+      No sections found for your school.
+      {% else %}
+      No timetable published for {{ day_weekday_name }}.
+      {% endif %}
+    </div>
+    {% endif %}
   </div>
 
   <!-- Summary cards -->
@@ -37,8 +214,8 @@
     </a>
     <a href="{% url 'timetable:dashboard' %}" class="tt-card" style="padding:14px 16px;text-decoration:none;color:inherit;">
       <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--tt-text-muted);font-weight:700;">Sections</div>
-      <div style="font-size:1.8rem;font-weight:700;color:var(--tt-text-dark);margin-top:2px;">{{ sections|length }}</div>
-      <div style="font-size:0.7rem;color:var(--tt-text-muted);margin-top:2px;">With timetable access</div>
+      <div style="font-size:1.8rem;font-weight:700;color:var(--tt-text-dark);margin-top:2px;">{{ section_count }}</div>
+      <div style="font-size:0.7rem;color:var(--tt-text-muted);margin-top:2px;">Total sections</div>
     </a>
   </div>
 
@@ -46,7 +223,7 @@
   <div class="tt-card" style="margin-bottom:1.5rem;overflow:hidden;">
     <div style="padding:10px 16px;border-bottom:1px solid var(--tt-border);display:flex;align-items:center;justify-content:space-between;">
       <span style="font-size:0.8rem;font-weight:700;color:var(--tt-text-dark);">Quick Access</span>
-      <a href="{% url 'timetable:dashboard' %}" style="font-size:0.75rem;color:var(--tt-primary);text-decoration:none;">View all →</a>
+      <a href="{% url 'timetable:section_list' %}" style="font-size:0.75rem;color:var(--tt-primary);text-decoration:none;">View all →</a>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px;">
       {% if sections %}
@@ -71,7 +248,7 @@
   <div class="tt-card" style="overflow:hidden;">
     <div style="padding:10px 16px;border-bottom:1px solid var(--tt-border);display:flex;align-items:center;justify-content:space-between;">
       <span style="font-size:0.8rem;font-weight:700;color:var(--tt-text-dark);">Teacher Timetables</span>
-      <a href="{% url 'timetable:dashboard' %}" style="font-size:0.75rem;color:var(--tt-primary);text-decoration:none;">View all →</a>
+      <a href="{% url 'timetable:teacher_list' %}" style="font-size:0.75rem;color:var(--tt-primary);text-decoration:none;">View all →</a>
     </div>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px;">
       {% if teachers %}
@@ -90,39 +267,6 @@
       <div style="text-align:center;color:var(--tt-text-muted);padding:24px;">No teachers with timetable entries found.</div>
       {% endif %}
     </div>
-  </div>
-
-  <!-- Today's Timetable -->
-  <div class="tt-card" style="overflow:hidden;">
-    <div style="padding:10px 16px;border-bottom:1px solid var(--tt-border);display:flex;align-items:center;justify-content:space-between;">
-      <span style="font-size:0.8rem;font-weight:700;color:var(--tt-text-dark);">Today's Timetable ({{ today_bs_str }})</span>
-      <a href="{% url 'timetable:section_grid' section_id=sections.first.id %}" style="font-size:0.75rem;color:var(--tt-primary);text-decoration:none;">View all →</a>
-    </div>
-    {% if today_timetables %}
-    <div style="padding:14px 16px;">
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;">
-        {% for tt in today_timetables %}
-        <div class="tt-card" style="padding:12px 14px;">
-          <div style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:8px;">{{ tt.section.grade.grade_name }} {{ tt.section.section }}</div>
-          <div style="display:flex;flex-direction:column;gap:4px;">
-            {% if tt.cells %}
-            {% for cell in tt.cells %}
-            <div style="display:flex;align-items:center;gap:8px;background:var(--tt-border);border-radius:6px;padding:6px 8px;font-size:0.8rem;">
-              <span style="font-weight:600;color:var(--tt-text-dark);font-size:0.75rem;">{{ cell.subject_name|default:'—' }}</span>
-              <span style="font-size:0.7rem;color:var(--tt-text-muted);background:rgba(0,0,0,0.05);padding:2px 6px;border-radius:4px;">{{ cell.teacher_name|default:'—' }}</span>
-            </div>
-            {% endfor %}
-            {% else %}
-            <div style="font-size:0.75rem;color:var(--tt-text-muted);">No classes today</div>
-            {% endif %}
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% else %}
-    <div style="text-align:center;color:var(--tt-text-muted);padding:24px;">No sections found for today's timetable.</div>
-    {% endif %}
   </div>
 
 </div>

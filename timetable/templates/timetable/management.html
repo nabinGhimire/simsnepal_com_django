@@ -15,7 +15,32 @@
     <a href="{% url 'timetable:dashboard' %}" class="tt-btn tt-btn-primary"><i class="ti ti-arrow-left me-1"></i> Back to Dashboard</a>
   </div>
 
+  <div class="tt-card" style="padding:14px 16px;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-color:var(--tt-primary);">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:40px;height:40px;border-radius:10px;background:rgba(99,102,241,0.12);color:var(--tt-primary);display:flex;align-items:center;justify-content:center;font-size:1.25rem;">
+        <i class="ti ti-wand"></i>
+      </div>
+      <div>
+        <div style="font-size:0.9rem;font-weight:600;color:var(--tt-text-dark);">Use the simple Builder instead</div>
+        <div style="font-size:0.78rem;color:var(--tt-text-muted);">Pick a class, choose a subject per period — no profiles/versions needed.</div>
+      </div>
+    </div>
+    <a href="{% url 'timetable:builder' %}" class="tt-btn tt-btn-primary"><i class="ti ti-wand me-1"></i> Open Builder</a>
+  </div>
+
   <div class="row row-cols-md-4 row-cols-sm-2 row-cols-1 g-3 mb-3">
+    <div class="col">
+      <a href="{% url 'timetable:shift_list' %}" class="tt-card" style="padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
+        <div style="width:48px;height:48px;border-radius:10px;background:rgba(13,110,253,0.1);color:#0d6efd;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
+          <i class="ti ti-clock-hour-4"></i>
+        </div>
+        <div>
+          <div style="font-size:0.9rem;font-weight:600;color:var(--tt-text-dark);">Shifts</div>
+          <div style="font-size:0.75rem;color:var(--tt-text-muted);">Morning / Day / Evening</div>
+        </div>
+        <span style="font-size:0.75rem;color:var(--tt-primary);font-weight:600;">Manage <i class="ti ti-chevron-right ms-1"></i></span>
+      </a>
+    </div>
     <div class="col">
       <a href="{% url 'timetable:profile_list' %}" class="tt-card" style="padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
         <div style="width:48px;height:48px;border-radius:10px;background:rgba(99,102,241,0.1);color:var(--tt-primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
@@ -29,13 +54,13 @@
       </a>
     </div>
     <div class="col">
-      <a href="{% url 'timetable:grade_structure_list' %}" class="tt-card" style="padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
-        <div style="width:48px;height:48px;border-radius:10px;background:rgba(16,185,129,0.1);color:#10b981;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
-          <i class="ti ti-layout"></i>
+      <a href="{% url 'timetable:grade_schedules' %}" class="tt-card" style="padding:16px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:10px;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
+        <div style="width:48px;height:48px;border-radius:10px;background:rgba(234,179,8,0.1);color:#eab308;display:flex;align-items:center;justify-content:center;font-size:1.5rem;">
+          <i class="ti ti-sitemap"></i>
         </div>
         <div>
-          <div style="font-size:0.9rem;font-weight:600;color:var(--tt-text-dark);">Class Structures</div>
-          <div style="font-size:0.75rem;color:var(--tt-text-muted);">Per grade &amp; shift</div>
+          <div style="font-size:0.9rem;font-weight:600;color:var(--tt-text-dark);">Grade Schedules</div>
+          <div style="font-size:0.75rem;color:var(--tt-text-muted);">Map grades → schedule</div>
         </div>
         <span style="font-size:0.75rem;color:var(--tt-primary);font-weight:600;">Manage <i class="ti ti-chevron-right ms-1"></i></span>
       </a>

@@ -116,12 +116,44 @@
               <span class="nav-link-title">Teachers</span>
             </a>
           </li>
-          <li class="nav-item {% if request.resolver_match.url_name == 'grade_structure_list' or request.resolver_match.url_name == 'grade_structure_add' or request.resolver_match.url_name == 'grade_structure_periods' or request.resolver_match.url_name == 'grade_structure_period_add' %}active{% endif %}">
-            <a class="nav-link font-weight-bold" href="{% url 'timetable:grade_structure_list' %}">
+          <li class="nav-item {% if request.resolver_match.url_name == 'substitutions' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'timetable:substitutions' %}">
               <span class="nav-link-icon d-md-none d-lg-inline-block">
-                <i class="fa-solid fa-layout text-primary"></i>
+                <i class="fa-solid fa-user-clock text-primary"></i>
               </span>
-              <span class="nav-link-title">Class Structures</span>
+              <span class="nav-link-title">Substitutions</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'shift_list' or request.resolver_match.url_name == 'shift_add' or request.resolver_match.url_name == 'shift_edit' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'timetable:shift_list' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-clock text-primary"></i>
+              </span>
+              <span class="nav-link-title">Shifts</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'builder' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'timetable:builder' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-wand-magic-sparkles text-primary"></i>
+              </span>
+              <span class="nav-link-title">Builder</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'management' or request.resolver_match.url_name == 'profile_list' or request.resolver_match.url_name == 'profile_add' or request.resolver_match.url_name == 'profile_periods' or request.resolver_match.url_name == 'period_add' or request.resolver_match.url_name == 'version_list' or request.resolver_match.url_name == 'version_add' or request.resolver_match.url_name == 'holiday_list' or request.resolver_match.url_name == 'holiday_add' or request.resolver_match.url_name == 'exception_list' or request.resolver_match.url_name == 'exception_add' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'timetable:management' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-sliders text-primary"></i>
+              </span>
+              <span class="nav-link-title">Advanced</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'school_settings' or request.resolver_match.url_name == 'school_settings_edit' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'timetable:school_settings' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-gear text-primary"></i>
+              </span>
+              <span class="nav-link-title">Settings</span>
             </a>
           </li>
         </ul>

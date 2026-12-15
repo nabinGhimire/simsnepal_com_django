@@ -5,15 +5,18 @@
 {% block extra_css %}
 {{ block.super }}
 <style>
-  .tt-grid-table {
+  .tt-grid-wrap {
     border: 1px solid rgba(0,0,0,0.06);
+    border-radius: 8px;
+    box-shadow: 0 4px 20px -10px rgba(0,0,0,0.05);
+    overflow-x: auto;
+    margin-bottom: 1.5rem;
+    background: #fff;
+  }
+  .tt-grid-table {
     border-collapse: collapse;
     width: 100%;
     background: #fff;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 4px 20px -10px rgba(0,0,0,0.05);
-    margin-bottom: 1.5rem;
   }
   .tt-grid-table th, .tt-grid-table td {
     border: 1px solid rgba(0,0,0,0.06);
@@ -33,15 +36,23 @@
     top: 0;
     z-index: 2;
   }
+  .tt-period-col {
+    background: #f8f9fa !important;
+    font-weight: 700;
+    color: var(--tt-text-dark);
+    width: 130px;
+    min-width: 130px;
+    text-align: left !important;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+  }
   .tt-cell-base { background: #ffffff !important; }
   .tt-cell-exception { background: #fff3cd !important; border-left: 4px solid #ffc107 !important; }
   .tt-cell-cancelled { background: #f8d7da !important; color: #d63939 !important; font-style: italic !important; }
   .tt-cell-empty { background: #f1f3f5 !important; color: var(--tt-text-muted); font-style: italic !important; }
   .tt-subject-name { font-weight: bold; display: block; font-size: 0.8rem; color: var(--tt-text-dark); }
   .tt-teacher-name { font-size: 0.72rem; color: var(--tt-text-muted); display: block; margin-top: 1px; }
-  .tt-section-card { border: 1px solid rgba(0,136,119,0.1); border-radius: 10px; margin-bottom: 1rem; overflow: hidden; background: #fff; }
-  .tt-section-card .card-header { background: #f8f9fa; border-bottom: 1px solid rgba(0,0,0,0.06); padding: 0.75rem 1rem; font-weight: 600; color: var(--tt-text-dark); font-size: 0.85rem; }
-  .tt-section-card .card-body { padding: 1rem; }
 </style>
 {% endblock %}
 
@@ -69,60 +80,55 @@
     </div>
   </div>
 
-  {% if section_grids %}
-    {% for sg in section_grids %}
-    <div class="tt-section-card">
-      <div class="card-header">
-        {{ sg.section.grade.grade_name }} {{ sg.section.section }}
-        <span style="float:right;font-size:0.75rem;color:var(--tt-text-muted);">School {{ sg.school_id }}</span>
-      </div>
-      <div class="card-body">
-        <table class="tt-grid-table table mb-0">
-          <thead>
-            <tr>
-              <th class="period-col">Period</th>
-              {% for d in days %}
-              <th class="day-header{{ d.is_weekend }} weekend">{{ d.name }}<br><span class="small">{{ d.bs }}</span></th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for row in sg.period_list %}
-            <tr>
-              <td class="period-col">{{ row.period.label }} ({{ row.period.start_time }}&ndash;{{ row.period.end_time }})</td>
-              {% for cell in row.cells %}
-              {% if not cell %}
-              <td class="tt-cell-empty">{{ row.period.label }}</td>
-              {% elif cell.is_span_continued %}
-              <td style="display:none;"></td>
-              {% elif cell.source == 'cancelled' %}
-              <td class="tt-cell-cancelled" title="{{ cell.reason|default:'Cancelled' }}" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
-                <span class="tt-subject-name">Cancelled</span>
-                {% if cell.reason %}<span class="tt-teacher-name">{{ cell.reason }}</span>{% endif %}
-              </td>
-              {% elif cell.source == 'exception' %}
-              <td class="tt-cell-exception" title="{{ cell.reason|default:'' }}" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
-                <span class="tt-subject-name">{{ cell.subject_name }}</span>
-                <span class="tt-teacher-name">{{ cell.teacher_name }}</span>
-                {% if cell.reason %}<span class="tt-badge-reason bg-warning text-dark">{{ cell.reason }}</span>{% endif %}
-              </td>
-              {% else %}
-              <td class="tt-cell-base" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
-                <span class="tt-subject-name">{{ cell.subject_name }}</span>
-                <span class="tt-teacher-name">{{ cell.teacher_name }}</span>
-              </td>
-              {% endif %}
-              {% endfor %}
-            </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </div>
-    {% endfor %}
+  {% if period_list %}
+  <div class="tt-grid-wrap">
+    <table class="tt-grid-table">
+      <thead>
+        <tr>
+          <th class="tt-period-col">Period</th>
+          {% for d in days %}
+          <th class="day-header">{{ d.name }}<br><span class="small">{{ d.bs }}</span></th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in period_list %}
+        <tr>
+          <td class="tt-period-col">
+            <span style="font-weight:700;color:var(--tt-text-dark);">{{ row.period.label }}</span><br>
+            <span style="font-size:0.72rem;color:var(--tt-text-muted);">{{ row.period.start_time }}&ndash;{{ row.period.end_time }}</span>
+          </td>
+          {% for cell in row.cells %}
+          {% if not cell %}
+          <td class="tt-cell-empty">&mdash;</td>
+          {% elif cell.is_span_continued %}
+          <td style="display:none;"></td>
+          {% elif cell.source == 'cancelled' %}
+          <td class="tt-cell-cancelled" title="{{ cell.reason|default:'Cancelled' }}" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
+            <span class="tt-subject-name">Cancelled</span>
+            <span class="tt-teacher-name">{{ cell.section_label }}</span>
+          </td>
+          {% elif cell.source == 'exception' %}
+          <td class="tt-cell-exception" title="{{ cell.reason|default:'' }}" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
+            <span class="tt-subject-name">{{ cell.subject_name }}</span>
+            <span class="tt-teacher-name">{{ cell.section_label }}</span>
+            {% if cell.reason %}<span class="tt-badge-reason bg-warning text-dark">{{ cell.reason }}</span>{% endif %}
+          </td>
+          {% else %}
+          <td class="tt-cell-base" {% if cell.rowspan > 1 %}rowspan="{{ cell.rowspan }}"{% endif %}>
+            <span class="tt-subject-name">{{ cell.subject_name }}</span>
+            <span class="tt-teacher-name">{{ cell.section_label }}</span>
+          </td>
+          {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% else %}
   <div class="tt-card" style="text-align:center;padding:24px;">
-    <p class="mb-0 text-muted">No sections found for teacher {{ teacher.username }} this week.</p>
+    <p class="mb-0 text-muted">No timetable found for teacher {{ teacher.username }} this week.</p>
   </div>
   {% endif %}
 

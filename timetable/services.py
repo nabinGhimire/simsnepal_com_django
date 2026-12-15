@@ -12,8 +12,66 @@ from __future__ import annotations
 
 import datetime
 
-from .models import ScheduleProfilePeriod, TimetableEntry, TimetableException
+from .models import ScheduleProfilePeriod, TimetableEntry, TimetableException, Substitution
 from .resolver import resolve
+
+
+def generate_periods(profile, replace=True) -> int:
+    """
+    (Re)build a schedule template's periods from its time rules.
+
+    Walks from ``profile.start_time`` to ``profile.end_time`` emitting a class
+    slot of ``period_minutes`` each, inserting a break of ``break_minutes``
+    after every ``break_after`` classes (when both are > 0). A class that would
+    run past ``end_time`` is not emitted.
+
+    Returns the number of class slots created. No-op (returns 0) when the
+    template has no start/end or a non-positive period length.
+    """
+    import datetime as _dt
+
+    start, end = profile.start_time, profile.end_time
+    if not start or not end or not profile.period_minutes or profile.period_minutes <= 0:
+        return 0
+
+    if replace:
+        profile.periods.all().delete()
+
+    today = _dt.date.today()
+    cur = _dt.datetime.combine(today, start)
+    end_dt = _dt.datetime.combine(today, end)
+    step = _dt.timedelta(minutes=profile.period_minutes)
+    brk = _dt.timedelta(minutes=profile.break_minutes or 0)
+
+    seq = 1
+    classes = 0
+    classes_since_break = 0
+
+    while cur + step <= end_dt:
+        p_end = cur + step
+        ScheduleProfilePeriod.objects.create(
+            profile=profile, sequence=seq, shift=profile.shift,
+            start_time=cur.time(), end_time=p_end.time(),
+            period_type='class', label=f'Period {seq}',
+        )
+        classes += 1
+        seq += 1
+        classes_since_break += 1
+        cur = p_end
+
+        if (profile.break_after and profile.break_minutes
+                and classes_since_break % profile.break_after == 0
+                and cur + brk <= end_dt):
+            b_end = cur + brk
+            ScheduleProfilePeriod.objects.create(
+                profile=profile, sequence=seq, shift=profile.shift,
+                start_time=cur.time(), end_time=b_end.time(),
+                period_type='break', label='Break',
+            )
+            seq += 1
+            cur = b_end
+
+    return classes
 
 
 def _ad_to_bs(ad_date: datetime.date) -> str:
@@ -26,7 +84,7 @@ def _ad_to_bs(ad_date: datetime.date) -> str:
 
 def resolve_week(school_id: int, section_id: int, week_start_ad: datetime.date) -> dict:
     """
-    Resolve a full week (Mon..Sat) for a section.
+    Resolve a full week (Sun..Sat) for a section.
 
     Returns a dict keyed by (period_id, date_ad) with values:
       period_id, period_label, shift, start_time, end_time,
@@ -40,7 +98,7 @@ def resolve_week(school_id: int, section_id: int, week_start_ad: datetime.date) 
     from .models import ScheduleProfilePeriod, TimetableEntry
 
     week_start_bs = _ad_to_bs(week_start_ad)
-    week_end_ad = week_start_ad + datetime.timedelta(days=5)
+    week_end_ad = week_start_ad + datetime.timedelta(days=6)
     week_end_bs = _ad_to_bs(week_end_ad)
 
     # Cache per (section_id, week_start) — request-only, no cross-request cache.
@@ -57,7 +115,7 @@ def resolve_week(school_id: int, section_id: int, week_start_ad: datetime.date) 
     )
     period_by_id = {p.id: p for p in profile_periods}
 
-    for offset in range(6):  # Mon..Sat
+    for offset in range(7):  # Sun..Sat
         day_ad = week_start_ad + datetime.timedelta(days=offset)
         day_bs = _ad_to_bs(day_ad)
 
@@ -134,6 +192,19 @@ def resolve_week(school_id: int, section_id: int, week_start_ad: datetime.date) 
                 'span_start_time': p.span_start_time,
                 'span_end_time': p.span_end_time,
             }
+
+        # Overlay recorded substitutions (covering teachers) for this day/section.
+        for sub in Substitution.objects.filter(
+            school_id=school_id, section_id=section_id, date_ad=day_ad
+        ):
+            cell = grid.get((sub.period_id, day_ad))
+            if cell is None:
+                continue
+            cell['is_substituted'] = True
+            cell['original_teacher_id'] = cell.get('teacher_id')
+            cell['original_teacher_name'] = cell.get('teacher_name')
+            cell['teacher_id'] = sub.substitute_teacher_id
+            cell['teacher_name'] = _teacher_name(sub.substitute_teacher_id)
 
     return {
         'week_start_bs': week_start_bs,

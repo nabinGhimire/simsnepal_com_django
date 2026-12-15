@@ -1,0 +1,190 @@
+{% extends "timetable/base.html" %}
+
+{% block title %}Substitutions{% if school %} · {{ school.name }}{% endif %}{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .sub-wrap { padding: 1.25rem; }
+
+  .sub-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 1.25rem; flex-wrap: wrap; gap: 10px;
+  }
+  .sub-head h2 { font-size: 1.4rem; font-weight: 700; color: var(--tt-text-dark); margin: 0; }
+  .sub-head p { font-size: 0.85rem; color: var(--tt-text-muted); margin: 2px 0 0 0; }
+
+  .sub-nav { display: flex; align-items: center; gap: 6px; }
+
+  /* Absent staff strip */
+  .sub-absent {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    padding: 12px 16px; border-radius: var(--tt-radius);
+    background: rgba(230, 57, 70, 0.06);
+    border: 1px solid rgba(230, 57, 70, 0.18);
+    margin-bottom: 1.25rem;
+  }
+  [data-theme="dark"] .sub-absent { background: rgba(248, 113, 113, 0.10); }
+  .sub-absent .sub-absent-label {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--tt-danger);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .sub-absent .sub-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+    background: var(--tt-card-bg); border: 1px solid var(--tt-border);
+    color: var(--tt-text-dark);
+  }
+  .sub-absent .sub-chip i { color: var(--tt-danger); font-size: 0.6rem; }
+
+  /* Class cards */
+  .sub-list { display: grid; gap: 12px; }
+  .sub-class {
+    border: 1px solid var(--tt-border); border-radius: var(--tt-radius);
+    background: var(--tt-card-bg); box-shadow: var(--tt-shadow); overflow: hidden;
+  }
+  .sub-class-head {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px;
+    padding: 10px 16px; border-bottom: 1px solid var(--tt-border);
+    background: rgba(99, 102, 241, 0.05);
+  }
+  .sub-class-title { font-size: 0.85rem; font-weight: 700; color: var(--tt-text-dark); }
+  .sub-class-meta { font-size: 0.72rem; color: var(--tt-text-muted); display: flex; gap: 10px; flex-wrap: wrap; }
+  .sub-class-body {
+    display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+  .sub-field { display: flex; flex-direction: column; gap: 4px; min-width: 200px; }
+  .sub-field.grow { flex: 1; }
+  .sub-field label {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--tt-text-muted);
+  }
+  .sub-field select, .sub-field input[type="text"] { width: 100%; }
+  .sub-note { font-size: 0.75rem; color: var(--tt-text-muted); font-weight: 600; padding: 8px 0; }
+  .sub-existing {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 0.72rem; font-weight: 600; color: var(--tt-success);
+  }
+  .sub-empty {
+    text-align: center; color: var(--tt-text-muted);
+    padding: 40px 20px; font-size: 0.9rem;
+  }
+  .sub-empty i { font-size: 1.6rem; display: block; margin-bottom: 8px; opacity: 0.6; }
+  @media (max-width: 640px) {
+    .sub-field { min-width: 100%; }
+  }
+</style>
+{% endblock %}
+
+{% block tt_content %}
+<div class="sub-wrap">
+
+  <!-- Header + day navigation -->
+  <div class="sub-head">
+    <div>
+      <h2>Teacher Substitutions</h2>
+      <p>Assign covering teachers to the classes of staff marked absent in HRMS.</p>
+    </div>
+    <div class="sub-nav">
+      <a href="{{ prev_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;"><i class="fa-solid fa-chevron-left"></i> Yesterday</a>
+      {% if not is_today %}<a href="{{ today_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;">Today</a>{% endif %}
+      <a href="{{ next_url }}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;">Tomorrow <i class="fa-solid fa-chevron-right"></i></a>
+    </div>
+  </div>
+
+  <!-- Day label -->
+  <div class="tt-card" style="padding:10px 16px;margin-bottom:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <i class="fa-solid fa-calendar-day" style="color:var(--tt-primary);"></i>
+    <span style="font-size:0.82rem;font-weight:700;color:var(--tt-text-dark);">
+      {% if is_today %}Today{% else %}{{ day_weekday_name }}{% endif %} &middot; BS {{ day_bs_str }}
+    </span>
+    {% if not is_today %}<span style="font-size:0.72rem;color:var(--tt-text-muted);">{{ day_weekday_name }}</span>{% endif %}
+  </div>
+
+  <!-- Absent staff strip -->
+  {% if absent_teachers %}
+  <div class="sub-absent">
+    <span class="sub-absent-label"><i class="fa-solid fa-user-slash"></i> Absent / On leave ({{ absent_teachers|length }})</span>
+    {% for t in absent_teachers %}
+    <span class="sub-chip"><i class="fa-solid fa-circle"></i> {{ t.get_full_name|default:t.username }}</span>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="tt-card sub-empty" style="margin-bottom:1.25rem;">
+    <i class="fa-solid fa-circle-check" style="color:var(--tt-success);"></i>
+    No staff marked absent or on leave for this day.
+    <div style="margin-top:8px;">
+      <a href="{% url 'hrms:attendance' %}?date={{ day_ad }}" class="tt-btn tt-btn-primary" style="font-size:0.75rem;"><i class="fa-solid fa-clipboard-user"></i> Mark Staff Attendance</a>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Classes needing cover -->
+  {% if classes %}
+  <div class="sub-list">
+    {% for c in classes %}
+    <div class="sub-class">
+      <div class="sub-class-head">
+        <span class="sub-class-title">
+          <i class="fa-solid fa-school" style="color:var(--tt-primary);"></i>
+          {{ c.section_label }}
+          {% if c.subject_name %}<span style="font-weight:500;color:var(--tt-text-muted);">&middot; {{ c.subject_name }}</span>{% endif %}
+        </span>
+        <span class="sub-class-meta">
+          <span><i class="fa-regular fa-clock"></i> {{ c.start_time|time:"H:i" }}&ndash;{{ c.end_time|time:"H:i" }}</span>
+          <span><i class="fa-solid fa-user-slash" style="color:var(--tt-danger);"></i> {{ c.absent_teacher.get_full_name|default:c.absent_teacher.username }}</span>
+        </span>
+      </div>
+      <form method="post" class="sub-class-body">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ day_ad }}">
+        <input type="hidden" name="section_id" value="{{ c.section.id }}">
+        <input type="hidden" name="period_id" value="{{ c.period_id }}">
+        <input type="hidden" name="subject_id" value="{{ c.subject_id|default:'' }}">
+        <input type="hidden" name="absent_teacher_id" value="{{ c.absent_teacher_id }}">
+
+        {% if c.free_teachers %}
+        <div class="sub-field">
+          <label>Covering teacher</label>
+          <select name="substitute_teacher_id" class="tt-input" required>
+            <option value="">— Select a free teacher —</option>
+            {% for ft in c.free_teachers %}
+            <option value="{{ ft.id }}" {% if c.existing and c.existing.substitute_teacher_id == ft.id %}selected{% endif %}>
+              {{ ft.get_full_name|default:ft.username }}
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sub-field grow">
+          <label>Reason / note</label>
+          <input type="text" name="reason" class="tt-input" maxlength="255"
+                 value="{{ c.existing.reason|default:'' }}" placeholder="Optional">
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button type="submit" class="tt-btn tt-btn-primary"><i class="fa-solid fa-check"></i> Save</button>
+          {% if c.existing %}
+          <span class="sub-existing"><i class="fa-solid fa-check-circle"></i> Assigned</span>
+          {% endif %}
+        </div>
+        {% else %}
+        <div class="sub-field grow">
+          <span class="sub-note"><i class="fa-solid fa-triangle-exclamation" style="color:var(--tt-warning);"></i> No free teachers available at this time.</span>
+          <input type="text" name="substitute_teacher_id" class="tt-input" disabled placeholder="No substitute available">
+        </div>
+        {% endif %}
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% elif absent_teachers %}
+  <div class="tt-card sub-empty">
+    <i class="fa-solid fa-mug-hot"></i>
+    None of the absent staff have classes scheduled for this day.
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

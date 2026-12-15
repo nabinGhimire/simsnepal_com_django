@@ -8,7 +8,7 @@
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
     <div>
       <h2 style="font-size:1.4rem;font-weight:700;color:var(--tt-text-dark);margin:0;">Schedule Profiles</h2>
-      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Define period grids (shifts) for your school.</p>
+      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Schedule templates: define the class window, period length and breaks. Periods are generated automatically.</p>
     </div>
     <a href="{% url 'timetable:profile_add' %}" class="tt-btn tt-btn-primary"><i class="ti ti-plus me-1"></i> Add Profile</a>
     <a href="{% url 'timetable:management' %}" class="tt-btn tt-btn-ghost"><i class="ti ti-arrow-left me-1"></i> Back</a>
@@ -25,10 +25,11 @@
         <div class="tt-card" style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;">
           <div>
             <div style="font-size:0.95rem;font-weight:600;color:var(--tt-text-dark);">{{ profile.name }}</div>
-            <div style="font-size:0.75rem;color:var(--tt-text-muted);">Periods: {{ profile.periods.count }} &bull; School {{ profile.school_id }}</div>
+            <div style="font-size:0.75rem;color:var(--tt-text-muted);">{{ profile.time_range_display }} &bull; Periods: {{ profile.periods.count }}</div>
           </div>
           <div style="display:flex;gap:6px;">
             <a href="{% url 'timetable:profile_periods' profile_id=profile.id %}" class="tt-btn tt-btn-secondary" style="font-size:0.75rem;padding:0.35rem 0.8rem;">Periods</a>
+            <a href="{% url 'timetable:profile_edit' profile_id=profile.id %}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:0.35rem 0.8rem;">Edit</a>
           </div>
         </div>
         {% endfor %}

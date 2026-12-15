@@ -64,9 +64,16 @@
       </div>
 
       <div class="mb-3">
-        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Days of Week (bitmask)</label>
-        <input type="text" name="days_of_week" class="tt-input" placeholder="e.g. 63 for Mon-Sat" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-        <p style="font-size:0.75rem;color:var(--tt-text-muted);margin-top:0.25rem;">Bitmask: Mon=1, Tue=2, Wed=4, Thu=8, Fri=16, Sat=32. Use 63 for Mon–Sat.</p>
+        <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Days of Week</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          {% for d in weekday_options %}
+          <label style="display:flex;align-items:center;gap:6px;font-size:0.85rem;color:var(--tt-text-dark);padding:6px 12px;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);cursor:pointer;">
+            <input type="checkbox" name="days_of_week" value="{{ d.value }}" {% if d.checked %}checked{% endif %}>
+            {{ d.name }}
+          </label>
+          {% endfor %}
+        </div>
+        <p style="font-size:0.75rem;color:var(--tt-text-muted);margin-top:0.25rem;">Pick the days this entry applies to (leave all unchecked for every day).</p>
       </div>
 
       <div class="mb-3">

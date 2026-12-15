@@ -2,41 +2,94 @@
 
 {% block title %}Sections{% if school_id %} · School {{ school_id }}{% endif %}{% endblock %}
 
-{% block tt_content %}
-<div style="padding:1.25rem;">
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .sl-wrap { padding: 1.25rem; }
+  .sl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .sl-title { font-size: 1.35rem; font-weight: 700; color: var(--tt-text-dark); margin: 0; }
+  .sl-sub { font-size: 0.85rem; color: var(--tt-text-muted); margin: 2px 0 0 0; }
 
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
+  .sl-level { display: flex; align-items: center; gap: 10px; margin: 1rem 0 10px; }
+  .sl-level .sl-level-name {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--tt-text-muted); white-space: nowrap;
+  }
+  .sl-level .sl-level-line { flex: 1; height: 1px; background: var(--tt-border); }
+  .sl-level .sl-level-badge {
+    font-size: 0.68rem; padding: 2px 8px; border-radius: 10px;
+    background: var(--tt-border); color: var(--tt-text-muted); font-weight: 600; white-space: nowrap;
+  }
+
+  .sl-grade {
+    background: var(--tt-card-bg); border: 1px solid var(--tt-border);
+    border-radius: var(--tt-radius); box-shadow: var(--tt-shadow);
+    padding: 10px 12px; height: 100%;
+  }
+  .sl-grade-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 0.85rem; font-weight: 700; color: var(--tt-text-dark); margin-bottom: 8px;
+  }
+  .sl-grade-title i { color: var(--tt-primary); }
+  .sl-grade-title .sl-count {
+    margin-left: auto; font-size: 0.68rem; font-weight: 600;
+    color: var(--tt-text-muted);
+  }
+  .sl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sl-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border: 1px solid var(--tt-border); border-radius: 6px;
+    font-size: 0.8rem; font-weight: 600; color: var(--tt-text-dark); text-decoration: none;
+    transition: all 0.15s;
+  }
+  .sl-chip:hover { border-color: var(--tt-primary); color: var(--tt-primary); background: rgba(99, 102, 241, 0.06); }
+  .sl-chip i { font-size: 0.85rem; opacity: 0.7; }
+</style>
+{% endblock %}
+
+{% block tt_content %}
+<div class="sl-wrap">
+  <div class="sl-head">
     <div>
-      <h2 style="font-size:1.4rem;font-weight:700;color:var(--tt-text-dark);margin:0;">Sections</h2>
-      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">Select a section to view its weekly timetable grid.</p>
+      <h2 class="sl-title">Sections</h2>
+      <p class="sl-sub">Select a section to view its weekly timetable grid.</p>
     </div>
     <a href="{% url 'timetable:dashboard' %}" class="tt-btn tt-btn-primary"><i class="ti ti-arrow-left me-1"></i> Back to Dashboard</a>
   </div>
 
-  {% if sections %}
-  <div class="tt-card" style="overflow:hidden;">
-    <div style="padding:10px 16px;border-bottom:1px solid var(--tt-border);">
-      <span style="font-size:0.8rem;font-weight:700;color:var(--tt-text-dark);">Available Sections ({{ sections|length }})</span>
+  {% for group in groups %}
+    <div class="sl-level">
+      <span class="sl-level-name">{{ group.level.name }}</span>
+      <div class="sl-level-line"></div>
+      <span class="sl-level-badge">{{ group.count }} Classes</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;padding:14px 16px;">
-      {% for section in sections %}
-      <a href="{% url 'timetable:section_grid' section_id=section.id %}" class="tt-card" style="padding:14px 16px;text-decoration:none;color:inherit;display:flex;align-items:center;justify-content:space-between;transition:box-shadow 0.15s;" onmouseover="this.style.boxShadow='var(--tt-shadow-hover)'" onmouseout="this.style.boxShadow='var(--tt-shadow)'">
-        <div>
-          <div style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);">{{ section.grade.grade_name }} {{ section.section }}</div>
-          <div style="font-size:0.75rem;color:var(--tt-text-muted);">School {{ section.school_id }} &bull; Section {{ section.id }}</div>
+
+    <div class="row g-2">
+      {% for gg in group.grades %}
+        <div class="col-sm-6 col-xl-4">
+          <div class="sl-grade">
+            <div class="sl-grade-title">
+              <i class="ti ti-school"></i>
+              <span>{{ gg.grade.grade_name }}</span>
+              <span class="sl-count">{{ gg.sections|length }}</span>
+            </div>
+            <div class="sl-chips">
+              {% for section in gg.sections %}
+                <a href="{% url 'timetable:section_grid' section_id=section.id %}" class="sl-chip">
+                  <i class="ti ti-layout-grid"></i> Section {{ section.section|default:"—" }}
+                </a>
+              {% endfor %}
+            </div>
+          </div>
         </div>
-        <span style="font-size:0.75rem;color:var(--tt-primary);font-weight:600;">View Timetable <i class="ti ti-chevron-right ms-1"></i></span>
-      </a>
       {% endfor %}
     </div>
-  </div>
-  {% else %}
-  <div class="tt-card" style="text-align:center;padding:48px 24px;">
-    <i class="ti ti-school fs-1 text-muted mb-3 d-block"></i>
-    <h5 style="color:var(--tt-text-dark);font-weight:600;margin-bottom:8px;">No sections found</h5>
-    <p style="color:var(--tt-text-muted);margin-bottom:0;">No sections are available for your school.</p>
-  </div>
-  {% endif %}
-
+  {% empty %}
+    <div class="tt-card" style="text-align: center; padding: 48px 24px;">
+      <i class="ti ti-school fs-1 text-muted mb-3 d-block"></i>
+      <h5 style="color: var(--tt-text-dark); font-weight: 600; margin-bottom: 8px;">No sections found</h5>
+      <p style="color: var(--tt-text-muted); margin-bottom: 0;">No sections are available for your school.</p>
+    </div>
+  {% endfor %}
 </div>
 {% endblock %}

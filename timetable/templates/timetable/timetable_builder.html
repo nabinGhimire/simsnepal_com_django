@@ -1,0 +1,167 @@
+{% extends "timetable/base.html" %}
+
+{% block title %}Timetable Builder{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .tb-wrap { padding: 1.25rem; }
+  .tb-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .tb-title { font-size: 1.35rem; font-weight: 700; color: var(--tt-text-dark); margin: 0; }
+  .tb-sub { font-size: 0.85rem; color: var(--tt-text-muted); margin: 2px 0 0 0; }
+  .tb-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tb-grid { width: 100%; border-collapse: collapse; }
+  .tb-grid th {
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--tt-text-muted); padding: 8px 10px;
+    border-bottom: 1px solid var(--tt-border); text-align: center; white-space: nowrap;
+  }
+  .tb-grid th.tb-period-col { text-align: left; }
+  .tb-grid td { padding: 6px 8px; border-bottom: 1px solid var(--tt-border); vertical-align: top; }
+  .tb-grid tr:hover td { background: rgba(0, 0, 0, 0.02); }
+  .tb-grid td select { width: 100%; min-width: 120px; }
+  .tb-period { font-size: 0.82rem; font-weight: 600; color: var(--tt-text-dark); white-space: nowrap; }
+  .tb-period small { display: block; font-weight: 400; color: var(--tt-text-muted); font-size: 0.7rem; }
+  .tb-teacher { font-size: 0.68rem; color: var(--tt-text-muted); margin-top: 2px; min-height: 0.9rem; display: block; }
+  .tb-copy {
+    display: inline-flex; align-items: center; gap: 4px; margin-top: 3px;
+    font-size: 0.68rem; color: var(--tt-text-muted); cursor: pointer; user-select: none;
+  }
+  .tb-copy input { margin: 0; }
+</style>
+{% endblock %}
+
+{% block tt_content %}
+<div class="tb-wrap">
+  <div class="tb-head">
+    <div>
+      <h2 class="tb-title">Timetable Builder</h2>
+      <p class="tb-sub">Pick a class, then choose a subject for each period. Teachers are filled from the <strong>/panel/</strong> assignment.</p>
+    </div>
+    <a href="{% url 'timetable:management' %}" class="tt-btn"><i class="ti ti-settings"></i> Advanced setup</a>
+  </div>
+
+  {% if not sections %}
+    <div class="tt-card" style="padding: 1rem;">
+      <p class="tb-sub" style="margin: 0;">No classes found for your school.</p>
+    </div>
+  {% else %}
+    <form method="get" class="tb-toolbar">
+      <label class="tb-sub" for="tb-section" style="margin: 0; font-weight: 600;">Class</label>
+      <select id="tb-section" name="section" class="tt-input" onchange="this.form.submit()">
+        {% for s in sections %}
+          <option value="{{ s.id }}" {% if section and s.id == section.id %}selected{% endif %}>
+            {{ s.grade.grade_name }} {{ s.section }}
+          </option>
+        {% endfor %}
+      </select>
+      {% if grade_profiles|length > 1 %}
+        <label class="tb-sub" for="tb-profile" style="margin: 0 0 0 8px; font-weight: 600;">Schedule</label>
+        <select id="tb-profile" name="profile" class="tt-input" onchange="this.form.submit()">
+          {% for p in grade_profiles %}
+            <option value="{{ p.id }}" {% if profile and p.id == profile.id %}selected{% endif %}>
+              {{ p.name }}{% if p.shift %} · {{ p.shift.name }}{% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      {% endif %}
+      <noscript><button type="submit" class="tt-btn">Load</button></noscript>
+    </form>
+
+    {% if version_error %}
+      <div class="tt-card" style="padding: 1rem; border-color: var(--tt-danger);">
+        <p class="tb-sub" style="margin: 0; color: var(--tt-danger);">{{ version_error }}</p>
+      </div>
+    {% elif not profile %}
+      <div class="tt-card" style="padding: 1rem;">
+        <p class="tb-sub" style="margin: 0;">No schedule template found. Add periods in
+          <a href="{% url 'timetable:profile_list' %}">Advanced setup</a> first.</p>
+      </div>
+    {% elif not rows %}
+      <div class="tt-card" style="padding: 1rem;">
+        <p class="tb-sub" style="margin: 0;">No class periods defined in this schedule template.</p>
+      </div>
+    {% else %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="{{ section.id }}">
+        {% if profile %}<input type="hidden" name="profile" value="{{ profile.id }}">{% endif %}
+        <div class="tt-card" style="overflow: auto;">
+          <table class="tb-grid">
+            <thead>
+              <tr>
+                <th class="tb-period-col">Period</th>
+                {% for d in day_columns %}<th>{{ d.name }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in rows %}
+                <tr>
+                  <td>
+                    <span class="tb-period">
+                      {{ row.period.label|default:row.period.sequence }}
+                      <small>{{ row.period.start_time|time:"H:i" }}–{{ row.period.end_time|time:"H:i" }}</small>
+                    </span>
+                  </td>
+                  {% for cell in row.cells %}
+                    <td>
+                      <select class="tt-input cell-subject" name="cell_{{ row.period.id }}_{{ cell.bit }}">
+                        <option value="">—</option>
+                        {% for sub in subjects %}
+                          <option value="{{ sub.id }}" {% if cell.subject_id == sub.id %}selected{% endif %}>{{ sub.subject }}</option>
+                        {% endfor %}
+                      </select>
+                      <span class="tb-teacher cell-teacher">{{ cell.teacher_name }}</span>
+                      {% if forloop.first and row.cells|length > 1 %}
+                        <label class="tb-copy" title="Copy this subject to every working day">
+                          <input type="checkbox" class="copy-all" data-period="{{ row.period.id }}"> all days
+                        </label>
+                      {% endif %}
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="tb-toolbar" style="margin-top: 1rem; margin-bottom: 0; justify-content: flex-end;">
+          <button type="submit" class="tt-btn tt-btn-primary"><i class="ti ti-device-floppy"></i> Save timetable</button>
+        </div>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
+
+{{ subject_teacher_map|json_script:"subjectTeacherMap" }}
+<script>
+  (function () {
+    var el = document.getElementById('subjectTeacherMap');
+    if (!el) return;
+    var map = JSON.parse(el.textContent) || {};
+    document.querySelectorAll('select.cell-subject').forEach(function (sel) {
+      var td = sel.closest('td');
+      var hint = td ? td.querySelector('.cell-teacher') : null;
+      if (!hint) return;
+      sel.addEventListener('change', function () {
+        var entry = map[sel.value];
+        hint.textContent = entry ? entry.name : '';
+      });
+    });
+
+    // "all days" — copy this period's subject across every working day.
+    document.querySelectorAll('input.copy-all').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        if (!cb.checked) return;
+        var pid = cb.getAttribute('data-period');
+        var src = cb.closest('td').querySelector('select.cell-subject');
+        if (!src) return;
+        document.querySelectorAll('select[name^="cell_' + pid + '_"]').forEach(function (s) {
+          s.value = src.value;
+          s.dispatchEvent(new Event('change'));
+        });
+      });
+    });
+  })();
+</script>
+{% endblock %}

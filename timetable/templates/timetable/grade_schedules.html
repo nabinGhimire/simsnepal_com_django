@@ -1,0 +1,100 @@
+{% extends "timetable/base.html" %}
+
+{% block title %}Grade Schedules{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .gs-wrap { padding: 1.25rem; }
+  .gs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .gs-title { font-size: 1.35rem; font-weight: 700; color: var(--tt-text-dark); margin: 0; }
+  .gs-sub { font-size: 0.85rem; color: var(--tt-text-muted); margin: 2px 0 0 0; }
+  .gs-table { width: 100%; border-collapse: collapse; }
+  .gs-table th {
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em;
+    color: var(--tt-text-muted); padding: 8px 10px; border-bottom: 1px solid var(--tt-border);
+    text-align: center; white-space: nowrap;
+  }
+  .gs-table th.gs-grade-col, .gs-table td.gs-grade-col { text-align: left; }
+  .gs-table td { padding: 6px 10px; border-bottom: 1px solid var(--tt-border); text-align: center; }
+  .gs-table tr:hover td { background: rgba(0, 0, 0, 0.02); }
+  .gs-grade { font-size: 0.85rem; font-weight: 600; color: var(--tt-text-dark); white-space: nowrap; }
+  .gs-level { font-size: 0.7rem; color: var(--tt-text-muted); font-weight: 500; margin-left: 6px; }
+  .gs-colsub { display: block; font-size: 0.66rem; color: var(--tt-text-muted); font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .gs-primary { min-width: 160px; }
+  .gs-save-bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px; margin-top: 12px; background: var(--tt-card-bg); border-top: 1px solid var(--tt-border); }
+</style>
+{% endblock %}
+
+{% block tt_content %}
+<div class="gs-wrap">
+  <div class="gs-head">
+    <div>
+      <h2 class="gs-title">Grade Schedules</h2>
+      <p class="gs-sub">Tick every schedule template a grade runs. Mark one as <strong>primary</strong> (its full day); extra ticks are additional shifts (e.g. Morning / Evening).</p>
+    </div>
+    <a href="{% url 'timetable:management' %}" class="tt-btn"><i class="ti ti-arrow-left me-1"></i> Back</a>
+  </div>
+
+  {% if not profiles %}
+    <div class="tt-card" style="text-align:center;padding:48px 24px;">
+      <i class="ti ti-calendar-off fs-1 text-muted mb-3 d-block"></i>
+      <h5 style="color:var(--tt-text-dark);font-weight:600;margin-bottom:8px;">No schedule templates yet</h5>
+      <p style="color:var(--tt-text-muted);margin-bottom:12px;">Create at least one schedule template before mapping grades.</p>
+      <a href="{% url 'timetable:profile_add' %}" class="tt-btn tt-btn-primary">Create Schedule Template</a>
+    </div>
+  {% elif not rows %}
+    <div class="tt-card" style="text-align:center;padding:48px 24px;">
+      <h5 style="color:var(--tt-text-dark);font-weight:600;margin-bottom:8px;">No grades found</h5>
+      <p style="color:var(--tt-text-muted);margin-bottom:0;">This school has no active grades to map.</p>
+    </div>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      <div class="tt-card" style="overflow:auto;">
+        <table class="gs-table">
+          <thead>
+            <tr>
+              <th class="gs-grade-col">Grade</th>
+              {% for p in profiles %}
+                <th>
+                  {{ p.name }}
+                  <span class="gs-colsub">{{ p.shift.name|default:"No shift" }}</span>
+                </th>
+              {% endfor %}
+              <th>Primary</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td class="gs-grade-col">
+                <span class="gs-grade">{{ row.grade.grade_name }}</span>
+                {% if row.grade.level %}<span class="gs-level">{{ row.grade.level.name }}</span>{% endif %}
+              </td>
+              {% for cell in row.cells %}
+                <td>
+                  <input type="checkbox" name="sched_{{ row.grade.id }}" value="{{ cell.profile.id }}" {% if cell.checked %}checked{% endif %}>
+                </td>
+              {% endfor %}
+              <td>
+                <select class="tt-input gs-primary" name="primary_{{ row.grade.id }}">
+                  <option value="">— auto —</option>
+                  {% for cell in row.cells %}
+                    <option value="{{ cell.profile.id }}" {% if row.primary == cell.profile.id %}selected{% endif %}>{{ cell.profile.name }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="gs-save-bar">
+        <button type="submit" class="tt-btn tt-btn-primary"><i class="ti ti-device-floppy me-1"></i> Save</button>
+        <span style="font-size:0.75rem;color:var(--tt-text-muted);">Grades with nothing ticked fall back to the school's default template.</span>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

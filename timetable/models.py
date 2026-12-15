@@ -54,14 +54,80 @@ class _NoBulkCreateManager(models.Manager):
         )
 
 
-# ── 1. ScheduleProfile ────────────────────────────────────────────────────────
+# ── 1. Shift ──────────────────────────────────────────────────────────────────
+
+class Shift(models.Model):
+    """
+    A school-defined shift (e.g. "Morning", "Day", "Evening", "Afternoon").
+
+    Schools create only the shifts they actually run. A shift is mainly a
+    grouping band: its time range plus default period/break rules are used to
+    prefill new ScheduleProfile (schedule template) records. The schedule
+    template owns the authoritative start/end and period rules.
+
+    DB table: timetable_shift
+    Columns:  id · school_id · name · code · start_time · end_time
+              · default_period_duration · break_after_periods
+              · break_duration_minutes · is_active · sort_order · created_at
+    """
+    school      = models.ForeignKey(
+        SchoolBranch,
+        on_delete=models.CASCADE,
+        db_column="school_id",
+        related_name="shifts",
+    )
+    name        = models.CharField(max_length=60)
+    code        = models.SlugField(
+        max_length=30, help_text="Short unique key within the school, e.g. 'morning'"
+    )
+    start_time  = models.TimeField(null=True, blank=True)
+    end_time    = models.TimeField(null=True, blank=True)
+
+    default_period_duration = models.PositiveSmallIntegerField(
+        default=40, help_text="Default period length in minutes"
+    )
+    break_after_periods     = models.PositiveSmallIntegerField(
+        default=4, help_text="Insert a break after this many periods"
+    )
+    break_duration_minutes  = models.PositiveSmallIntegerField(
+        default=15, help_text="Break duration in minutes"
+    )
+
+    is_active   = models.BooleanField(default=True)
+    sort_order  = models.PositiveSmallIntegerField(default=0)
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "timetable_shift"
+        ordering = ["school", "sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "code"], name="tt_shift_school_code_uniq"
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["school"], name="tt_shift_school_idx"),
+        ]
+
+    def __str__(self):
+        return self.name or self.code
+
+
+# ── 2. ScheduleProfile ────────────────────────────────────────────────────────
 
 class ScheduleProfile(models.Model):
     """
-    A named period grid (e.g. "Morning Shift") belonging to a school.
+    A named schedule template (e.g. "Day A", "Day B") belonging to a school.
+
+    A template owns its own start/end window plus the rules used to
+    auto-generate its periods: each class runs ``period_minutes`` and a break
+    of ``break_minutes`` is inserted after every ``break_after`` classes.
+    Several templates can share a Shift (its timing band) so grades in the
+    same window can still run different period plans.
 
     DB table: timetable_schedule_profile
-    Columns:  id · school_id · name · is_active
+    Columns:  id · school_id · shift_id · name · start_time · end_time
+              · period_minutes · break_minutes · break_after · is_active
     """
     school    = models.ForeignKey(
         SchoolBranch,
@@ -69,7 +135,27 @@ class ScheduleProfile(models.Model):
         db_column="school_id",
         related_name="schedule_profiles",
     )
+    shift     = models.ForeignKey(
+        "Shift",
+        on_delete=models.SET_NULL,
+        db_column="shift_id",
+        related_name="schedule_profiles",
+        null=True, blank=True,
+        help_text="Timing band this schedule belongs to (Morning / Day / Evening).",
+    )
     name      = models.CharField(max_length=120)
+
+    # Authoritative window for this schedule (may differ within one shift).
+    start_time = models.TimeField(null=True, blank=True)
+    end_time   = models.TimeField(null=True, blank=True)
+
+    # Period/break rules used to auto-generate the period grid.
+    period_minutes = models.PositiveSmallIntegerField(default=40)
+    break_minutes  = models.PositiveSmallIntegerField(default=0)
+    break_after    = models.PositiveSmallIntegerField(
+        default=0, help_text="Insert a break after this many periods (0 = no break)"
+    )
+
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -81,6 +167,15 @@ class ScheduleProfile(models.Model):
     def __str__(self):
         return f"{self.school_id} — {self.name}"
 
+    @property
+    def time_range_display(self):
+        """'10:00–15:10' from the schedule's own window, else the shift's."""
+        if self.start_time and self.end_time:
+            return f"{self.start_time:%H:%M}–{self.end_time:%H:%M}"
+        if self.shift and self.shift.start_time and self.shift.end_time:
+            return f"{self.shift.start_time:%H:%M}–{self.shift.end_time:%H:%M}"
+        return ""
+
 
 # ── 2. ScheduleProfilePeriod ──────────────────────────────────────────────────
 
@@ -89,14 +184,9 @@ class ScheduleProfilePeriod(models.Model):
     One ordered time slot within a ScheduleProfile.
 
     DB table: timetable_schedule_profile_period
-    Columns:  id · profile_id · sequence · shift · start_time · end_time
+    Columns:  id · profile_id · sequence · shift_id · start_time · end_time
               · period_type · label
     """
-    SHIFT_CHOICES = [
-        ("morning", "Morning"),
-        ("day",     "Day"),
-        ("evening", "Evening"),
-    ]
     TYPE_CHOICES = [
         ("class",    "Class"),
         ("break",    "Break"),
@@ -111,7 +201,14 @@ class ScheduleProfilePeriod(models.Model):
         related_name="periods",
     )
     sequence    = models.PositiveSmallIntegerField()
-    shift       = models.CharField(max_length=10, choices=SHIFT_CHOICES)
+    shift       = models.ForeignKey(
+        Shift,
+        on_delete=models.SET_NULL,
+        db_column="shift_id",
+        related_name="profile_periods",
+        null=True, blank=True,
+        help_text="Inherited from the schedule's shift; kept for span/clash checks.",
+    )
     start_time  = models.TimeField()
     end_time    = models.TimeField()
     period_type = models.CharField(max_length=10, choices=TYPE_CHOICES)
@@ -131,98 +228,48 @@ class ScheduleProfilePeriod(models.Model):
         return f"{self.profile_id} · {self.sequence} · {self.label or self.period_type}"
 
 
-class GradeStructure(models.Model):
+class GradeScheduleProfile(models.Model):
     """
-    Standard daily schedule structure for a grade within a shift.
+    Maps a grade to a ScheduleProfile (schedule template) it runs.
 
-    Defines the template schedule (e.g., "Class 10 Morning Regular",
-    "PG Day 1-hour periods") that TimetableVersion entries instantiate.
+    A grade can run several schedules: one ``is_primary`` (its full day) plus
+    any number of extra schedules (e.g. Class 9/10 also attend a Morning and
+    an Evening shift). A grade/schedule pair is unique.
+
+    DB table: timetable_grade_schedule_profile
+    Columns:  id · school_id · grade_id · profile_id · is_primary · created_at
     """
-    SHIFT_CHOICES = [
-        ("morning", "Morning"),
-        ("day",     "Day"),
-        ("evening", "Evening"),
-    ]
-
-    school      = models.ForeignKey(
+    school  = models.ForeignKey(
         SchoolBranch, on_delete=models.CASCADE, db_column="school_id",
-        related_name="grade_structures",
+        related_name="grade_schedule_profiles",
     )
-    grade       = models.ForeignKey(
+    grade   = models.ForeignKey(
         SchoolGrade, on_delete=models.CASCADE, db_column="grade_id",
-        related_name="grade_structures",
+        related_name="schedule_profiles",
     )
-    section     = models.ForeignKey(
-        Section, on_delete=models.CASCADE, db_column="section_id",
-        related_name="grade_structures", null=True, blank=True,
-        help_text="Leave empty for grade-level default; set for section-specific override",
+    profile = models.ForeignKey(
+        ScheduleProfile, on_delete=models.CASCADE, db_column="profile_id",
+        related_name="grade_links",
     )
-    shift       = models.CharField(max_length=10, choices=SHIFT_CHOICES)
-    name        = models.CharField(max_length=120, blank=True,
-        help_text="e.g. 'Regular Day', 'Morning Extra', 'Morning Tuition'")
-    period_duration = models.PositiveSmallIntegerField(
-        default=40, help_text="Default period length in minutes (40, 60, etc.)"
-    )
-    break_after_periods = models.PositiveSmallIntegerField(
-        default=4, help_text="Insert a break after this many periods (4 or 5)"
-    )
-    is_active   = models.BooleanField(default=True)
-    created_at  = models.DateTimeField(auto_now_add=True)
+    # The grade's main (full-day) schedule. Extras are additional shifts.
+    is_primary = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        db_table = "timetable_grade_structure"
+        db_table = "timetable_grade_schedule_profile"
+        ordering = ["grade", "-is_primary", "profile"]
         constraints = [
             models.UniqueConstraint(
-                fields=["school", "grade", "shift", "name", "section"],
-                name="tt_grade_structure_unique",
+                fields=["school", "grade", "profile"], name="tt_grade_sched_uniq",
             ),
         ]
         indexes = [
-            models.Index(fields=["school", "grade"], name="tt_gs_school_grade_idx"),
-            models.Index(fields=["school", "section"], name="tt_gs_school_section_idx"),
+            models.Index(fields=["school", "grade"], name="tt_gsp_school_grade_idx"),
         ]
 
     def __str__(self):
-        section_part = f" · {self.section.section}" if self.section else ""
-        return f"{self.grade.grade_name}{section_part} · {self.shift} · {self.name or self.shift}"
-
-
-class GradeStructurePeriod(models.Model):
-    """
-    One period slot within a GradeStructure.
-    """
-    structure     = models.ForeignKey(
-        GradeStructure, on_delete=models.CASCADE, db_column="structure_id",
-        related_name="structure_periods",
-    )
-    sequence      = models.PositiveSmallIntegerField()
-    period_type   = models.CharField(max_length=10, choices=[
-        ("class",    "Class"),
-        ("break",    "Break"),
-        ("assembly", "Assembly"),
-        ("lunch",    "Lunch"),
-    ], default="class")
-    label         = models.CharField(max_length=120, blank=True,
-        help_text="e.g. 'Nepali', 'Math', 'Break', 'Assembly'")
-    duration_minutes = models.PositiveSmallIntegerField(
-        help_text="Duration in minutes (overrides structure default)"
-    )
-    days_of_week  = models.SmallIntegerField(null=True, blank=True,
-        help_text="Bitmask: Mon=1..Sun=64. NULL = every day")
-    is_active     = models.BooleanField(default=True)
-
-    class Meta:
-        db_table = "timetable_grade_structure_period"
-        constraints = [
-            models.UniqueConstraint(
-                fields=["structure", "sequence"],
-                name="tt_gsp_structure_seq_uniq",
-            ),
-        ]
-        ordering = ["structure", "sequence"]
-
-    def __str__(self):
-        return f"{self.structure} · {self.sequence} · {self.label or self.period_type}"
+        kind = "primary" if self.is_primary else "extra"
+        return f"{self.grade_id} → {self.profile_id} ({kind})"
 
 
 # ── 3. TimetableVersion ───────────────────────────────────────────────────────
@@ -712,41 +759,103 @@ class TimetableException(models.Model):
         super().delete(*args, **kwargs)
 
 
+# ── Substitution ─────────────────────────────────────────────────────────────
+
+class Substitution(models.Model):
+    """
+    A recorded covering assignment: ``substitute_teacher`` covers the class that
+    ``absent_teacher`` would have taught, on a specific date/period/section.
+
+    Created from the HRMS-driven substitutions page (free "leisure" teachers are
+    suggested there). Surfaced back on the timetable grids via resolve_week().
+
+    BS dates are canonical (CharField 'YYYY-MM-DD'); the AD shadow
+    (date_ad) is computed from date in save().
+
+    DB table: timetable_substitution
+    Columns:  id · school_id · academic_year_id · date (BS) · date_ad (DATE)
+              · section_id · period_id · subject_id · absent_teacher_id
+              · substitute_teacher_id · reason · created_at · created_by
+    """
+    objects = _NoBulkCreateManager()
+
+    school = models.ForeignKey(
+        SchoolBranch, on_delete=models.PROTECT, db_column="school_id",
+        related_name="timetable_substitutions",
+    )
+    academic_year = models.ForeignKey(
+        EduSession, on_delete=models.PROTECT, db_column="academic_year_id",
+        related_name="timetable_substitutions",
+    )
+    # BS canonical date 'YYYY-MM-DD'
+    date = models.CharField(max_length=10)
+    # AD shadow computed from date in save().
+    date_ad = models.DateField(help_text="AD shadow of date, computed in save().")
+
+    section = models.ForeignKey(
+        Section, on_delete=models.PROTECT, db_column="section_id",
+        related_name="timetable_substitutions",
+    )
+    period = models.ForeignKey(
+        ScheduleProfilePeriod, on_delete=models.PROTECT, db_column="period_id",
+        related_name="substitutions",
+    )
+    subject = models.ForeignKey(
+        Subject, on_delete=models.PROTECT, null=True, blank=True,
+        db_column="subject_id", related_name="+",
+    )
+    absent_teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        db_column="absent_teacher_id", related_name="covered_substitutions",
+    )
+    substitute_teacher = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        db_column="substitute_teacher_id", related_name="substitutions",
+    )
+    reason = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        db_column="created_by", related_name="created_substitutions",
+    )
+
+    class Meta:
+        db_table = "timetable_substitution"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "date", "section", "period"],
+                name="tt_sub_school_date_section_period_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["school", "date_ad"], name="tt_sub_school_date_idx"),
+        ]
+
+    def __str__(self):
+        return f"Sub {self.date} §{self.section_id} P{self.period_id}: {self.absent_teacher_id}→{self.substitute_teacher_id}"
+
+    def save(self, *args, **kwargs):
+        if self.date:
+            self.date_ad = _bs_to_ad(self.date)
+        super().save(*args, **kwargs)
+
+
 # ── School-Level Timetable Settings ──────────────────────────────────────────
 
 class TimetableSchoolSettings(models.Model):
     """
     Global per-school timetable settings.
 
-    Defines the school-wide shift times, default class duration, weekend
-    configuration, and break rules that apply across all grades.
+    Holds school-wide defaults (class duration, break rules, weekend days)
+    that new Shift records are prefilled from. Individual shifts own their
+    own times and period rules.
     """
-    SHIFT_CHOICES = [
-        ("morning", "Morning"),
-        ("day",     "Day"),
-        ("evening", "Evening"),
-    ]
-
     school      = models.OneToOneField(
         SchoolBranch, on_delete=models.CASCADE, db_column="school_id",
         related_name="timetable_settings",
     )
 
-    # Shift time ranges (defines when each shift starts/ends)
-    shift_morning_start = models.TimeField(null=True, blank=True,
-        help_text="Morning shift start time")
-    shift_morning_end   = models.TimeField(null=True, blank=True,
-        help_text="Morning shift end time")
-    shift_day_start     = models.TimeField(null=True, blank=True,
-        help_text="Day shift start time")
-    shift_day_end       = models.TimeField(null=True, blank=True,
-        help_text="Day shift end time")
-    shift_evening_start = models.TimeField(null=True, blank=True,
-        help_text="Evening shift start time")
-    shift_evening_end   = models.TimeField(null=True, blank=True,
-        help_text="Evening shift end time")
-
-    # Default period duration in minutes (overridable per grade structure)
+    # Default period duration in minutes (overridable per shift / grade structure)
     default_period_duration = models.PositiveSmallIntegerField(
         default=40, help_text="Default period length in minutes"
     )

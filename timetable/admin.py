@@ -1,6 +1,7 @@
 from django.contrib import admin
 
 from .models import (
+    Shift,
     ScheduleProfile,
     ScheduleProfilePeriod,
     TimetableEntry,
@@ -10,12 +11,21 @@ from .models import (
 
 # panel/admin.py bulk-registers every model — unregister timetable models so
 # we can re-register them with proper admin classes.
-for _m in [ScheduleProfile, ScheduleProfilePeriod, TimetableVersion,
+for _m in [Shift, ScheduleProfile, ScheduleProfilePeriod, TimetableVersion,
            TimetableEntry, TimetableException]:
     try:
         admin.site.unregister(_m)
     except admin.NotRegistered:
         pass
+
+
+@admin.register(Shift)
+class ShiftAdmin(admin.ModelAdmin):
+    list_display  = ('id', 'school', 'name', 'code', 'start_time', 'end_time',
+                     'default_period_duration', 'is_active', 'sort_order')
+    list_filter   = ('is_active', 'school')
+    search_fields = ('name', 'code')
+    ordering      = ('school', 'sort_order', 'id')
 
 
 class ScheduleProfilePeriodInline(admin.TabularInline):

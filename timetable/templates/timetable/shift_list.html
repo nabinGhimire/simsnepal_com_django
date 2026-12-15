@@ -1,0 +1,85 @@
+{% extends "timetable/base.html" %}
+
+{% block title %}Shifts{% endblock %}
+
+{% block tt_content %}
+<div style="padding:1.25rem;">
+
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
+    <div>
+      <h2 style="font-size:1.4rem;font-weight:700;color:var(--tt-text-dark);margin:0;">Shifts</h2>
+      <p style="font-size:0.85rem;color:var(--tt-text-muted);margin:2px 0 0 0;">
+        Define the shifts your school runs (e.g. Morning, Day, Evening). Each shift carries its own time range and default period/break rules for {{ school.name }}.
+      </p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <a href="{% url 'timetable:management' %}" class="tt-btn tt-btn-ghost"><i class="ti ti-arrow-left me-1"></i> Back</a>
+      <a href="{% url 'timetable:profile_list' %}" class="tt-btn tt-btn-ghost"><i class="ti ti-clock me-1"></i> Schedule Templates</a>
+      <a href="{% url 'timetable:shift_add' %}" class="tt-btn tt-btn-primary"><i class="ti ti-plus me-1"></i> Add Shift</a>
+    </div>
+  </div>
+
+  {% if shifts %}
+  <div class="tt-card" style="max-width:900px;overflow:hidden;">
+    <table class="tt-table">
+      <thead>
+        <tr>
+          <th style="width:60px;">Order</th>
+          <th>Shift</th>
+          <th style="width:160px;">Time</th>
+          <th style="width:150px;">Period / Break</th>
+          <th style="width:100px;">Status</th>
+          <th style="width:140px;">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in shifts %}
+        <tr>
+          <td>{{ s.sort_order }}</td>
+          <td>
+            <strong style="color:var(--tt-text-dark);">{{ s.name }}</strong>
+            <div style="font-size:0.72rem;color:var(--tt-text-muted);">code: {{ s.code }}</div>
+          </td>
+          <td>
+            {% if s.start_time or s.end_time %}
+            {{ s.start_time|time:"H:i"|default:"—" }} – {{ s.end_time|time:"H:i"|default:"—" }}
+            {% else %}
+            <span class="text-muted">Flexible</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.8rem;color:var(--tt-text-muted);">
+            {{ s.default_period_duration }}min periods<br>
+            Break {{ s.break_duration_minutes }}min after {{ s.break_after_periods }}
+          </td>
+          <td>
+            {% if s.is_active %}
+            <span class="tt-badge" style="background:rgba(47,179,68,0.12);color:#2fb344;">Active</span>
+            {% else %}
+            <span class="tt-badge" style="background:var(--tt-border);color:var(--tt-text-muted);">Inactive</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <a href="{% url 'timetable:shift_edit' shift_id=s.id %}" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;"><i class="ti ti-pencil"></i></a>
+              <form method="POST" action="{% url 'timetable:shift_delete' shift_id=s.id %}" style="display:inline;" onsubmit="return confirm('Delete shift &quot;{{ s.name }}&quot;?');">
+                {% csrf_token %}
+                <button type="submit" class="tt-btn tt-btn-ghost" style="font-size:0.75rem;padding:4px 10px;color:#dc3545;" title="Delete (blocked if in use)"><i class="ti ti-trash"></i></button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="tt-card" style="text-align:center;padding:48px 24px;">
+    <i class="ti ti-clock-hour-4 fs-1 text-muted mb-3 d-block"></i>
+    <h5 style="color:var(--tt-text-dark);font-weight:600;margin-bottom:8px;">No shifts yet</h5>
+    <p style="color:var(--tt-text-muted);margin-bottom:16px;">Add the shifts your school runs. A school running only day classes needs only one shift.</p>
+    <a href="{% url 'timetable:shift_add' %}" class="tt-btn tt-btn-primary"><i class="ti ti-plus me-1"></i> Add Shift</a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

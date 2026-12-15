@@ -32,9 +32,11 @@
         <div class="col-6">
           <label class="form-label" style="font-size:0.85rem;font-weight:600;color:var(--tt-text-dark);">Shift</label>
           <select name="shift" class="tt-input" style="width:100%;padding:0.5rem 0.75rem;border:1px solid var(--tt-border);border-radius:6px;background:var(--tt-card-bg);color:var(--tt-text-dark);font-size:0.85rem;">
-            <option value="morning">Morning</option>
-            <option value="day">Day</option>
-            <option value="evening">Evening</option>
+            {% for s in shifts %}
+            <option value="{{ s.id }}">{{ s.name }}</option>
+            {% empty %}
+            <option value="">— No shifts defined —</option>
+            {% endfor %}
           </select>
         </div>
       </div>

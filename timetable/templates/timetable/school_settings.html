@@ -21,37 +21,36 @@
 
       <!-- Shift Times -->
       <div style="margin-bottom:24px;">
-        <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.04em;">Shift Times</h3>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin:0;text-transform:uppercase;letter-spacing:0.04em;">Shifts</h3>
+          <a href="{% url 'timetable:shift_list' %}" class="tt-btn tt-btn-ghost" style="font-size:0.8rem;"><i class="ti ti-settings me-1"></i> Manage Shifts</a>
+        </div>
+        {% if shifts %}
         <table class="tt-table">
           <thead>
             <tr>
-              <th style="width:120px;">Shift</th>
-              <th style="width:140px;">Start Time</th>
-              <th style="width:140px;">End Time</th>
-              <th>Description</th>
+              <th style="width:160px;">Shift</th>
+              <th style="width:160px;">Time</th>
+              <th style="width:140px;">Period</th>
+              <th>Break</th>
             </tr>
           </thead>
           <tbody>
+            {% for s in shifts %}
             <tr>
-              <td><strong>Morning</strong></td>
-              <td>{{ settings.shift_morning_start|default:"06:00" }}</td>
-              <td>{{ settings.shift_morning_end|default:"09:00" }}</td>
-              <td class="text-muted small">Regular morning classes</td>
+              <td><strong>{{ s.name }}</strong></td>
+              <td>{% if s.start_time or s.end_time %}{{ s.start_time|time:"H:i"|default:"—" }} – {{ s.end_time|time:"H:i"|default:"—" }}{% else %}<span class="text-muted">Flexible</span>{% endif %}</td>
+              <td>{{ s.default_period_duration }} min</td>
+              <td class="text-muted small">{{ s.break_duration_minutes }} min after {{ s.break_after_periods }} periods</td>
             </tr>
-            <tr>
-              <td><strong>Day</strong></td>
-              <td>{{ settings.shift_day_start|default:"10:00" }}</td>
-              <td>{{ settings.shift_day_end|default:"15:20" }}</td>
-              <td class="text-muted small">Regular day classes</td>
-            </tr>
-            <tr>
-              <td><strong>Evening</strong></td>
-              <td>{{ settings.shift_evening_start|default:"17:00" }}</td>
-              <td>{{ settings.shift_evening_end|default:"19:00" }}</td>
-              <td class="text-muted small">Evening extra/tuition classes</td>
-            </tr>
+            {% endfor %}
           </tbody>
         </table>
+        {% else %}
+        <p class="text-muted small" style="margin:0;">
+          No shifts defined yet. <a href="{% url 'timetable:shift_add' %}">Add your first shift</a>.
+        </p>
+        {% endif %}
       </div>
 
       <!-- Class Duration & Breaks -->
@@ -86,12 +85,18 @@
       <div style="margin-bottom:24px;">
         <h3 style="font-size:1rem;font-weight:600;color:var(--tt-text-dark);margin-bottom:12px;text-transform:uppercase;letter-spacing:0.04em;">Weekend Days</h3>
         <div style="background:var(--tt-card-bg);border:1px solid var(--tt-border);border-radius:8px;padding:16px;">
-          <div style="font-size:0.75rem;font-weight:600;color:var(--tt-text-muted);margin-bottom:8px;">Weekend Days Bitmask</div>
-          <div style="font-size:1.25rem;font-weight:700;color:var(--tt-text-dark);">{{ settings.weekend_days }}</div>
-          <div class="text-muted small" style="margin-top:4px;">
-            Mon=1, Tue=2, Wed=4, Thu=8, Fri=16, Sat=32, Sun=64.
-            Current: {% if settings.weekend_days == 64 %}Sunday only{% elif settings.weekend_days == 32 %}Saturday only{% elif settings.weekend_days == 96 %}Saturday & Sunday{% else %}Custom{% endif %}
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            {% for d in weekend_day_options %}
+              {% if d.checked %}
+              <span class="tt-badge" style="background:rgba(247,103,7,0.12);color:#f76707;padding:6px 14px;">{{ d.name }}</span>
+              {% endif %}
+            {% empty %}
+            <span class="text-muted small">None</span>
+            {% endfor %}
           </div>
+          {% if not settings.weekend_days %}
+          <div class="text-muted small" style="margin-top:8px;">No weekend days set — the timetable runs all seven days.</div>
+          {% endif %}
         </div>
       </div>
 
