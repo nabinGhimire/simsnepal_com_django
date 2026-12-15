@@ -1,0 +1,286 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}{% if mode == 'edit' %}Edit Staff{% else %}Add Staff{% endif %} | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">{% if mode == 'edit' %}Edit Staff{% else %}Add Staff{% endif %}</h2>
+      <p class="text-secondary mb-0" style="font-size:.82rem;">
+        {% if mode == 'edit' %}Update {{ staff.full_name }}'s profile.{% else %}Create a staff record for a teacher or non-teaching member.{% endif %}
+      </p>
+    </div>
+    <a href="{% if mode == 'edit' %}{% url 'hrms:staff_detail' staff_id=staff.id %}{% else %}{% url 'hrms:staff_list' %}{% endif %}" class="hr-btn">
+      <i class="fa-solid fa-arrow-left"></i> Cancel
+    </a>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <!-- Identity -->
+    <div class="hr-card p-3 mb-3">
+      <div class="hr-section-title"><i class="fa-solid fa-id-badge"></i> Identity</div>
+      <div class="hr-grid">
+        <div class="hr-field">
+          <label for="salutation">Salutation</label>
+          <select id="salutation" name="salutation" class="hr-input">
+            {% for key, label in salutation_choices %}
+            <option value="{{ key }}"
+              {% if form.salutation == key %}selected{% elif not form.salutation and staff.salutation == key %}selected{% endif %}>
+              {{ label }}
+            </option>
+            {% endfor %}
+          </select>
+          <span class="text-secondary" style="font-size:.72rem;">Used for "Sir" / "Ma'am" addressing.</span>
+        </div>
+        <div class="hr-field">
+          <label for="gender">Gender</label>
+          <select id="gender" name="gender" class="hr-input">
+            {% for key, label in gender_choices %}
+            <option value="{{ key }}"
+              {% if form.gender == key %}selected{% elif not form.gender and staff.gender == key %}selected{% endif %}>
+              {{ label }}
+            </option>
+            {% endfor %}
+          </select>
+          <span class="text-secondary" style="font-size:.72rem;">Auto-set from salutation (Mr / Mrs / Miss / Ms). Choose manually for Dr / Prof.</span>
+        </div>
+        <div class="hr-field">
+          <label for="full_name">Full Name *</label>
+          <input type="text" id="full_name" name="full_name" class="hr-input" required
+                 value="{% if form.full_name %}{{ form.full_name }}{% else %}{{ staff.full_name }}{% endif %}"
+                 placeholder="e.g. Ram Bahadur Thapa">
+        </div>
+        <div class="hr-field">
+          <label for="role">Role *</label>
+          <select id="role" name="role" class="hr-input" required>
+            {% for key, label in role_choices %}
+            <option value="{{ key }}"
+              {% if form.role == key %}selected{% elif not form.role and staff.role == key %}selected{% elif not form.role and not staff.role and key == 'teacher' %}selected{% endif %}>
+              {{ label }}
+            </option>
+            {% endfor %}
+          </select>
+          <span class="text-secondary" style="font-size:.72rem;">Fixed category — drives teaching &amp; attendance.</span>
+        </div>
+        <div class="hr-field">
+          <label for="custom_role">Designation</label>
+          <select id="custom_role" name="custom_role" class="hr-input">
+            <option value="">— None —</option>
+            {% for r in custom_role_choices %}
+            <option value="{{ r.id }}"
+              {% if form.custom_role %}{% if form.custom_role|stringformat:'s' == r.id|stringformat:'s' %}selected{% endif %}{% elif staff.custom_role_id == r.id %}selected{% endif %}>
+              {{ r.name }}
+            </option>
+            {% endfor %}
+          </select>
+          <span class="text-secondary" style="font-size:.72rem;">School-defined role. <a href="{% url 'hrms:staff_roles' %}">Manage roles</a>.</span>
+        </div>
+        <div class="hr-field">
+          <label for="staff_code">Staff Code</label>
+          <input type="text" id="staff_code" name="staff_code" class="hr-input"
+                 value="{% if form.staff_code %}{{ form.staff_code }}{% else %}{{ staff.staff_code }}{% endif %}"
+                 placeholder="Optional employee code">
+        </div>
+        <div class="hr-field">
+          <label for="user">Linked Login Account</label>
+          <select id="user" name="user" class="hr-input">
+            <option value="">— None (profile only) —</option>
+            {% for u in linkable_users %}
+            <option value="{{ u.id }}"
+              {% if form.user %}{% if form.user|stringformat:'s' == u.id|stringformat:'s' %}selected{% endif %}{% elif staff.user_id == u.id %}selected{% endif %}>
+              {{ u.get_full_name|default:u.username }}{% if u.email %} · {{ u.email }}{% endif %}
+            </option>
+            {% endfor %}
+          </select>
+          <span class="text-secondary" style="font-size:.72rem;">Link a teacher's existing login. Leave empty for profile-only staff.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contact -->
+    <div class="hr-card p-3 mb-3">
+      <div class="hr-section-title"><i class="fa-solid fa-address-book"></i> Contact</div>
+      <div class="hr-grid">
+        <div class="hr-field">
+          <label for="phone">Phone</label>
+          <input type="text" id="phone" name="phone" class="hr-input"
+                 value="{% if form.phone %}{{ form.phone }}{% else %}{{ staff.phone }}{% endif %}">
+        </div>
+        <div class="hr-field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" class="hr-input"
+                 value="{% if form.email %}{{ form.email }}{% else %}{{ staff.email }}{% endif %}">
+        </div>
+        <div class="hr-field" style="grid-column:1/-1;">
+          <label for="address">Address</label>
+          <input type="text" id="address" name="address" class="hr-input"
+                 value="{% if form.address %}{{ form.address }}{% else %}{{ staff.address }}{% endif %}"
+                 placeholder="e.g. Kathmandu, Ward 5">
+        </div>
+        <div class="hr-field">
+          <label for="dob">Date of Birth (AD)</label>
+          <input type="date" id="dob" name="dob" class="hr-input"
+                 value="{% if form.dob %}{{ form.dob }}{% else %}{{ staff.dob|date:'Y-m-d' }}{% endif %}">
+          {% if mode == 'edit' and staff.bs_dob_display %}
+          <span class="text-secondary" style="font-size:.72rem;">BS: {{ staff.bs_dob_display }}</span>
+          {% endif %}
+        </div>
+        <div class="hr-field">
+          <label for="joined_on">Joined On (AD)</label>
+          <input type="date" id="joined_on" name="joined_on" class="hr-input"
+                 value="{% if form.joined_on %}{{ form.joined_on }}{% else %}{{ staff.joined_on|date:'Y-m-d' }}{% endif %}">
+          {% if mode == 'edit' and staff.bs_joined_display %}
+          <span class="text-secondary" style="font-size:.72rem;">BS: {{ staff.bs_joined_display }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Emergency contact -->
+    <div class="hr-card p-3 mb-3">
+      <div class="hr-section-title"><i class="fa-solid fa-phone-volume"></i> Emergency Contact</div>
+      <div class="hr-grid">
+        <div class="hr-field">
+          <label for="emergency_contact_name">Name</label>
+          <input type="text" id="emergency_contact_name" name="emergency_contact_name" class="hr-input"
+                 value="{% if form.emergency_contact_name %}{{ form.emergency_contact_name }}{% else %}{{ staff.emergency_contact_name }}{% endif %}">
+        </div>
+        <div class="hr-field">
+          <label for="emergency_contact_phone">Phone</label>
+          <input type="text" id="emergency_contact_phone" name="emergency_contact_phone" class="hr-input"
+                 value="{% if form.emergency_contact_phone %}{{ form.emergency_contact_phone }}{% else %}{{ staff.emergency_contact_phone }}{% endif %}">
+        </div>
+        <div class="hr-field">
+          <label for="emergency_contact_email">Email</label>
+          <input type="email" id="emergency_contact_email" name="emergency_contact_email" class="hr-input"
+                 value="{% if form.emergency_contact_email %}{{ form.emergency_contact_email }}{% else %}{{ staff.emergency_contact_email }}{% endif %}">
+        </div>
+      </div>
+    </div>
+
+    <!-- Other -->
+    <div class="hr-card p-3 mb-3">
+      <div class="hr-section-title"><i class="fa-solid fa-note-sticky"></i> Other Information</div>
+      <div class="hr-field">
+        <label for="other_info">Notes</label>
+        <textarea id="other_info" name="other_info" class="hr-input" rows="3"
+                  placeholder="Any additional details...">{% if form.other_info %}{{ form.other_info }}{% else %}{{ staff.other_info }}{% endif %}</textarea>
+      </div>
+      {% if mode == 'edit' %}
+      <div class="hr-field mt-3" style="flex-direction:row;align-items:center;gap:8px;">
+        <input type="checkbox" id="status" name="status" {% if staff.status %}checked{% endif %}>
+        <label for="status" style="text-transform:none;letter-spacing:0;font-size:.85rem;font-weight:600;">Active (can be marked in attendance)</label>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="hr-btn hr-btn-primary">
+        <i class="fa-solid fa-floppy-disk"></i> {% if mode == 'edit' %}Save Changes{% else %}Add Staff{% endif %}
+      </button>
+      <a href="{% if mode == 'edit' %}{% url 'hrms:staff_detail' staff_id=staff.id %}{% else %}{% url 'hrms:staff_list' %}{% endif %}" class="hr-btn">Cancel</a>
+    </div>
+  </form>
+
+  {% if mode == 'edit' %}
+  <!-- Documents (own forms — cannot nest inside the profile form) -->
+  <div class="hr-card p-3 mt-3">
+    <div class="hr-section-title"><i class="fa-solid fa-folder-open"></i> Documents</div>
+
+    {% if documents %}
+    <table class="hr-table mb-3">
+      <thead>
+        <tr><th>Type</th><th>Title</th><th>Number</th><th>File</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for d in documents %}
+        <tr>
+          <td><span class="hr-badge">{{ d.get_doc_type_display }}</span></td>
+          <td>{{ d.display_title }}</td>
+          <td class="text-secondary">{{ d.number|default:"—" }}</td>
+          <td>
+            {% if d.file %}
+            <a href="{{ d.file.url }}" target="_blank" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;">
+              <i class="fa-solid fa-download"></i> View
+            </a>
+            {% else %}<span class="text-secondary">—</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <form method="post" action="{% url 'hrms:staff_document_delete' staff_id=staff.id doc_id=d.id %}" onsubmit="return confirm('Delete this document?');" style="display:inline;">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;color:var(--hr-danger);">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="hr-empty" style="padding:14px;">
+      <i class="fa-solid fa-folder-open" style="font-size:1.3rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+      No documents uploaded yet.
+    </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'hrms:staff_document_add' staff_id=staff.id %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <div class="hr-grid">
+        <div class="hr-field">
+          <label for="doc_type">Document Type</label>
+          <select id="doc_type" name="doc_type" class="hr-input">
+            {% for key, label in doc_type_choices %}
+            <option value="{{ key }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="hr-field">
+          <label for="doc_title">Title</label>
+          <input type="text" id="doc_title" name="title" class="hr-input" placeholder="Optional title">
+        </div>
+        <div class="hr-field">
+          <label for="doc_number">Document Number</label>
+          <input type="text" id="doc_number" name="number" class="hr-input" placeholder="Optional number">
+        </div>
+        <div class="hr-field">
+          <label for="issued_date">Issued Date (AD)</label>
+          <input type="date" id="issued_date" name="issued_date" class="hr-input">
+        </div>
+        <div class="hr-field">
+          <label for="doc_file">Attach File</label>
+          <input type="file" id="doc_file" name="file" class="hr-input">
+        </div>
+        <div class="hr-field">
+          <label for="doc_notes">Notes</label>
+          <input type="text" id="doc_notes" name="notes" class="hr-input" placeholder="Optional notes">
+        </div>
+      </div>
+      <button type="submit" class="hr-btn hr-btn-primary mt-3">
+        <i class="fa-solid fa-upload"></i> Upload Document
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <script>
+    (function () {
+      var map = { mr: 'male', mrs: 'female', miss: 'female', ms: 'female' };
+      var sal = document.getElementById('salutation');
+      var gen = document.getElementById('gender');
+      if (!sal || !gen) return;
+      sal.addEventListener('change', function () {
+        var derived = map[sal.value];
+        if (derived) gen.value = derived;
+      });
+    })();
+  </script>
+
+</div>
+{% endblock %}

@@ -1,0 +1,133 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}Custom Roles | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">Custom Roles</h2>
+      <p class="text-secondary mb-0" style="font-size:.82rem;">
+        Designations for your staff (e.g. Lab Assistant, Warden). These sit alongside the fixed
+        role category used by the timetable. {{ roles|length }} defined.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'hrms:staff_groups' %}" class="hr-btn"><i class="fa-solid fa-people-group"></i> Groups</a>
+      <a href="{% url 'hrms:staff_list' %}" class="hr-btn"><i class="fa-solid fa-address-book"></i> Staff Directory</a>
+    </div>
+  </div>
+
+  <!-- Add role -->
+  <div class="hr-card p-3 mb-3">
+    <div class="hr-section-title"><i class="fa-solid fa-plus"></i> Add Role</div>
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-end">
+      {% csrf_token %}
+      <div class="hr-field" style="flex:1;min-width:220px;">
+        <label for="new_role_name">Role name</label>
+        <input type="text" id="new_role_name" name="name" class="hr-input" required
+               placeholder="e.g. Lab Assistant">
+      </div>
+      <div class="hr-field" style="width:120px;">
+        <label for="new_role_sort">Order</label>
+        <input type="number" id="new_role_sort" name="sort_order" class="hr-input" value="0" min="0">
+      </div>
+      <button type="submit" class="hr-btn hr-btn-primary"><i class="fa-solid fa-plus"></i> Add Role</button>
+    </form>
+  </div>
+
+  <div class="hr-card">
+    {% if roles %}
+    <table class="hr-table mb-0">
+      <thead>
+        <tr>
+          <th style="width:38%;">Role</th>
+          <th style="width:110px;">Order</th>
+          <th style="width:80px;">Staff</th>
+          <th style="width:110px;">Active</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in roles %}
+        <tr class="hr-edit-row" data-edit-row>
+          <td>
+            <span class="hr-view-only fw-semibold" style="color:var(--hr-text-dark);">{{ row.role.name }}</span>
+            <input type="text" form="role-edit-{{ row.role.id }}" name="name"
+                   class="hr-input hr-edit-block w-100" value="{{ row.role.name }}" required>
+          </td>
+          <td>
+            <span class="hr-view-only text-secondary">{{ row.role.sort_order }}</span>
+            <input type="number" form="role-edit-{{ row.role.id }}" name="sort_order"
+                   class="hr-input hr-edit-block w-100" value="{{ row.role.sort_order }}" min="0">
+          </td>
+          <td><span class="hr-badge">{{ row.staff_count }}</span></td>
+          <td>
+            <span class="hr-view-only">
+              {% if row.role.active %}<span class="hr-badge hr-badge-teacher">Active</span>
+              {% else %}<span class="hr-badge">Inactive</span>{% endif %}
+            </span>
+            <label class="hr-edit-inline mb-0" style="font-size:.8rem;">
+              <input type="checkbox" form="role-edit-{{ row.role.id }}" name="active"
+                     {% if row.role.active %}checked{% endif %}> Active
+            </label>
+          </td>
+          <td class="text-end">
+            <span class="hr-view-only">
+              <button type="button" class="hr-btn hr-btn-ghost js-edit-btn"
+                      style="padding:3px 8px;font-size:.75rem;" title="Edit">
+                <i class="fa-solid fa-pen"></i>
+              </button>
+              <button type="submit" form="role-del-{{ row.role.id }}" class="hr-btn hr-btn-ghost"
+                      style="padding:3px 8px;font-size:.75rem;color:var(--hr-danger);" title="Delete">
+                <i class="fa-solid fa-trash"></i>
+              </button>
+            </span>
+            <span class="hr-edit-inline">
+              <button type="submit" form="role-edit-{{ row.role.id }}" class="hr-btn hr-btn-primary"
+                      style="padding:3px 8px;font-size:.75rem;" title="Save">
+                <i class="fa-solid fa-floppy-disk"></i>
+              </button>
+              <button type="button" class="hr-btn hr-btn-ghost js-cancel-btn"
+                      style="padding:3px 8px;font-size:.75rem;" title="Cancel">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="px-3 py-2 text-secondary" style="font-size:.75rem;">
+      <i class="fa-solid fa-circle-info me-1"></i>
+      Deleting a role does not remove staff — they simply lose the designation.
+    </div>
+    {% else %}
+    <div class="hr-empty">
+      <i class="fa-solid fa-id-badge" style="font-size:1.3rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+      No custom roles yet. Add one above.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Row-action forms (referenced by inputs via form="...") -->
+  {% for row in roles %}
+  <form id="role-edit-{{ row.role.id }}" method="post"
+        action="{% url 'hrms:staff_role_edit' role_id=row.role.id %}">{% csrf_token %}</form>
+  <form id="role-del-{{ row.role.id }}" method="post"
+        action="{% url 'hrms:staff_role_delete' role_id=row.role.id %}"
+        onsubmit="return confirm('Delete this role?');">{% csrf_token %}</form>
+  {% endfor %}
+
+  <script>
+    document.querySelectorAll('[data-edit-row]').forEach(function (row) {
+      var editBtn = row.querySelector('.js-edit-btn');
+      var cancelBtn = row.querySelector('.js-cancel-btn');
+      if (editBtn) editBtn.addEventListener('click', function () { row.classList.add('editing'); });
+      if (cancelBtn) cancelBtn.addEventListener('click', function () { row.classList.remove('editing'); });
+    });
+  </script>
+
+</div>
+{% endblock %}

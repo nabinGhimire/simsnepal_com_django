@@ -1,0 +1,228 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}{{ staff.full_name }} | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <a href="{% url 'hrms:staff_list' %}" class="hr-btn">
+      <i class="fa-solid fa-arrow-left"></i> Staff Directory
+    </a>
+    {% if is_admin %}
+    <a href="{% url 'hrms:staff_edit' staff_id=staff.id %}" class="hr-btn hr-btn-primary">
+      <i class="fa-solid fa-pen"></i> Edit
+    </a>
+    {% endif %}
+  </div>
+
+  <!-- Profile header -->
+  <div class="hr-card p-3 mb-3">
+    <div class="d-flex align-items-center gap-3 flex-wrap">
+      <span class="hr-avatar hr-avatar-lg">
+        {% if staff.avatar_url %}<img src="{{ staff.avatar_url }}" alt="">{% else %}{{ staff.initials }}{% endif %}
+      </span>
+      <div style="flex:1;min-width:200px;">
+        <h2 class="h3 fw-bold mb-1">{{ staff.full_name }}</h2>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          {% if staff.honorific %}<span class="hr-badge hr-badge-teacher">{{ staff.display_name }}</span>{% endif %}
+          {% if staff.gender %}<span class="hr-badge"><i class="fa-solid fa-venus-mars"></i> {{ staff.get_gender_display }}</span>{% endif %}
+          <span class="hr-badge {% if staff.is_teacher %}hr-badge-teacher{% endif %}">{{ staff.get_role_display }}</span>
+          {% if staff.custom_role %}<span class="hr-badge"><i class="fa-solid fa-id-badge"></i> {{ staff.custom_role.name }}</span>{% endif %}
+          {% if staff.status %}<span class="hr-badge hr-badge-teacher">Active</span>
+          {% else %}<span class="hr-badge hr-badge-danger">Inactive</span>{% endif %}
+          {% if staff.staff_code %}<span class="hr-badge">{{ staff.staff_code }}</span>{% endif %}
+          {% if staff.user %}<span class="hr-badge"><i class="fa-solid fa-right-to-bracket"></i> {{ staff.user.username }}</span>
+          {% else %}<span class="hr-badge">Profile only</span>{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Contact -->
+    <div class="col-md-6">
+      <div class="hr-card p-3 h-100">
+        <div class="hr-section-title"><i class="fa-solid fa-address-book"></i> Contact</div>
+        <dl class="hr-kv row g-2 mb-0">
+          <div class="col-6"><dt>Phone</dt><dd>{{ staff.phone|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Email</dt><dd>{{ staff.email|default:"—" }}</dd></div>
+          <div class="col-12"><dt>Address</dt><dd>{{ staff.address|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Date of Birth (AD)</dt><dd>{% if staff.dob %}{{ staff.dob|date:'Y-m-d' }}{% else %}—{% endif %}</dd></div>
+          <div class="col-6"><dt>Date of Birth (BS)</dt><dd>{{ staff.bs_dob_display|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Joined On (AD)</dt><dd>{% if staff.joined_on %}{{ staff.joined_on|date:'Y-m-d' }}{% else %}—{% endif %}</dd></div>
+          <div class="col-6"><dt>Joined On (BS)</dt><dd>{{ staff.bs_joined_display|default:"—" }}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- Emergency -->
+    <div class="col-md-6">
+      <div class="hr-card p-3 h-100">
+        <div class="hr-section-title"><i class="fa-solid fa-phone-volume"></i> Emergency Contact</div>
+        <dl class="hr-kv row g-2 mb-0">
+          <div class="col-12"><dt>Name</dt><dd>{{ staff.emergency_contact_name|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Phone</dt><dd>{{ staff.emergency_contact_phone|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Email</dt><dd>{{ staff.emergency_contact_email|default:"—" }}</dd></div>
+        </dl>
+      </div>
+    </div>
+
+    {% if staff.other_info %}
+    <div class="col-12">
+      <div class="hr-card p-3">
+        <div class="hr-section-title"><i class="fa-solid fa-note-sticky"></i> Other Information</div>
+        <p class="mb-0" style="font-size:.85rem;white-space:pre-wrap;">{{ staff.other_info }}</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Groups -->
+    <div class="col-12">
+      <div class="hr-card p-3">
+        <div class="hr-section-title"><i class="fa-solid fa-people-group"></i> Groups</div>
+        {% if memberships %}
+        <div class="d-flex flex-wrap gap-2">
+          {% for m in memberships %}
+          <a href="{% url 'hrms:staff_group_detail' group_id=m.group.id %}" class="hr-btn" style="font-size:.8rem;">
+            {{ m.group.name }}
+            {% if m.is_manager %}<span class="hr-badge hr-badge-teacher"><i class="fa-solid fa-star"></i> Manager</span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-secondary mb-0" style="font-size:.82rem;">Not a member of any group.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Attendance history -->
+    <div class="col-12">
+      <div class="hr-card p-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <div class="hr-section-title mb-0"><i class="fa-solid fa-calendar-check"></i> Attendance — BS {{ bs_month_label }}</div>
+          <div class="d-flex align-items-center gap-2">
+            <a href="{{ prev_month_url }}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;"><i class="fa-solid fa-chevron-left"></i></a>
+            <a href="{{ this_month_url }}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;">This Month</a>
+            <a href="{{ next_month_url }}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;"><i class="fa-solid fa-chevron-right"></i></a>
+          </div>
+        </div>
+        <p class="text-secondary mb-2" style="font-size:.74rem;">{{ ad_range_label }}</p>
+
+        <div class="hr-att-legend mb-3">
+          <span><span class="hr-att-chip hr-att-present">P</span> Present: <strong>{{ cal_totals.present }}</strong></span>
+          <span><span class="hr-att-chip hr-att-absent">A</span> Absent: <strong>{{ cal_totals.absent }}</strong></span>
+          <span><span class="hr-att-chip hr-att-leave">L</span> On Leave: <strong>{{ cal_totals.leave }}</strong></span>
+          <span><span class="hr-att-chip hr-att-half">H</span> Half Day: <strong>{{ cal_totals.half_day }}</strong></span>
+          <span><span class="hr-ot"><i class="fa-solid fa-clock-rotate-left"></i></span> Overtime: <strong>{{ ot_days }} day{{ ot_days|pluralize }}</strong>{% if ot_days %} · {{ ot_display }}{% endif %}</span>
+        </div>
+
+        <div class="hr-cal">
+          <div class="hr-cal-head">Sun</div>
+          <div class="hr-cal-head">Mon</div>
+          <div class="hr-cal-head">Tue</div>
+          <div class="hr-cal-head">Wed</div>
+          <div class="hr-cal-head">Thu</div>
+          <div class="hr-cal-head">Fri</div>
+          <div class="hr-cal-head">Sat</div>
+          {% for week in cal_weeks %}{% for cell in week %}{% if cell %}
+          <div class="hr-cal-cell {% if cell.meta %}{{ cell.meta.cal }}{% endif %}{% if cell.is_overtime %} hr-cal-ot{% endif %}"{% if cell.title %} title="{{ cell.title }}"{% endif %}>
+            <span class="hr-cal-day">{{ cell.day }}</span>
+            {% if cell.meta %}<span class="hr-cal-tag">{{ cell.meta.letter }}</span>{% endif %}
+          </div>
+          {% else %}
+          <div class="hr-cal-cell is-blank"></div>
+          {% endif %}{% endfor %}{% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Documents -->
+    <div class="col-12">
+      <div class="hr-card p-3">
+        <div class="hr-section-title"><i class="fa-solid fa-folder-open"></i> Documents</div>
+
+        {% if documents %}
+        <table class="hr-table mb-3">
+          <thead>
+            <tr><th>Type</th><th>Title</th><th>Number</th><th>Issued</th><th>File</th>{% if is_admin %}<th class="text-end">Actions</th>{% endif %}</tr>
+          </thead>
+          <tbody>
+            {% for d in documents %}
+            <tr>
+              <td><span class="hr-badge">{{ d.get_doc_type_display }}</span></td>
+              <td>{{ d.display_title }}</td>
+              <td class="text-secondary">{{ d.number|default:"—" }}</td>
+              <td class="text-secondary">{% if d.issued_date %}{{ d.issued_date|date:'Y-m-d' }}{% else %}—{% endif %}</td>
+              <td>
+                {% if d.file %}
+                <a href="{{ d.file.url }}" target="_blank" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;">
+                  <i class="fa-solid fa-download"></i> View
+                </a>
+                {% else %}<span class="text-secondary">—</span>{% endif %}
+              </td>
+              {% if is_admin %}
+              <td class="text-end">
+                <form method="post" action="{% url 'hrms:staff_document_delete' staff_id=staff.id doc_id=d.id %}" onsubmit="return confirm('Delete this document?');">
+                  {% csrf_token %}
+                  <button type="submit" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;color:var(--hr-danger);">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="hr-empty" style="padding:14px;">
+          <i class="fa-solid fa-folder-open" style="font-size:1.3rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+          No documents uploaded yet.
+        </div>
+        {% endif %}
+
+        {% if is_admin %}
+        <form method="post" action="{% url 'hrms:staff_document_add' staff_id=staff.id %}" enctype="multipart/form-data" class="mt-2">
+          {% csrf_token %}
+          <div class="hr-grid">
+            <div class="hr-field">
+              <label for="doc_type">Document Type</label>
+              <select id="doc_type" name="doc_type" class="hr-input">
+                {% for key, label in doc_type_choices %}
+                <option value="{{ key }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="hr-field">
+              <label for="title">Title</label>
+              <input type="text" id="title" name="title" class="hr-input" placeholder="Optional title">
+            </div>
+            <div class="hr-field">
+              <label for="number">Document Number</label>
+              <input type="text" id="number" name="number" class="hr-input" placeholder="Optional number">
+            </div>
+            <div class="hr-field">
+              <label for="issued_date">Issued Date (AD)</label>
+              <input type="date" id="issued_date" name="issued_date" class="hr-input">
+            </div>
+            <div class="hr-field">
+              <label for="file">File</label>
+              <input type="file" id="file" name="file" class="hr-input">
+            </div>
+            <div class="hr-field" style="grid-column:1/-1;">
+              <label for="notes">Notes</label>
+              <input type="text" id="notes" name="notes" class="hr-input" placeholder="Optional notes">
+            </div>
+          </div>
+          <button type="submit" class="hr-btn hr-btn-primary mt-3">
+            <i class="fa-solid fa-upload"></i> Upload Document
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

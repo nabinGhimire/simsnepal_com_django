@@ -22,6 +22,7 @@ PANEL_MODULES = [
     {'key': 'billing', 'label': 'Billing', 'color': 'cyan', 'icon': 'receipt', 'prefix': '/billing/', 'url_name': 'billing'},
     {'key': 'calendar', 'label': 'Calendar', 'color': 'emerald', 'icon': 'calendar', 'prefix': '/calendar/', 'url_name': 'patro:calendar'},
     {'key': 'timetable', 'label': 'Timetable', 'color': 'indigo', 'icon': 'calendar-check', 'prefix': '/timetable/', 'url_name': 'timetable:dashboard'},
+    {'key': 'hrms', 'label': 'HRMS', 'color': 'teal', 'icon': 'users', 'prefix': '/hrms/', 'url_name': 'hrms:dashboard'},
 ]
 
 DEFAULT_MODULE = PANEL_MODULES[0]

@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'grihakarya',
     'concerns',
     'timetable',
+    'hrms',
 ]
 
 MIDDLEWARE = [

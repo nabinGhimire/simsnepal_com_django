@@ -1,0 +1,167 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}{{ group.name }} | Staff Groups | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+      <a href="{% url 'hrms:staff_groups' %}" class="hr-btn"><i class="fa-solid fa-arrow-left"></i> Groups</a>
+      <div>
+        <h2 class="h3 fw-bold mb-0 d-flex align-items-center gap-2">
+          {% if group.color %}<span class="hr-avatar bg-{{ group.color }}-lt text-{{ group.color }}"><i class="fa-solid fa-people-group"></i></span>{% endif %}
+          {{ group.name }}
+          {% if not group.active %}<span class="hr-badge">Inactive</span>{% endif %}
+        </h2>
+        <p class="text-secondary mb-0" style="font-size:.82rem;">{{ group.description|default:"No description" }}</p>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <span class="hr-badge"><i class="fa-solid fa-user"></i> {{ memberships|length }} member{{ memberships|length|pluralize }}</span>
+      <span class="hr-badge hr-badge-teacher"><i class="fa-solid fa-star"></i> {{ manager_count }} manager{{ manager_count|pluralize }}</span>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Members -->
+    <div class="col-lg-8">
+      <div class="hr-card">
+        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+          <span class="fw-bold" style="font-size:.9rem;"><i class="fa-solid fa-users me-1"></i> Members</span>
+        </div>
+
+        <form method="post" class="d-flex flex-wrap gap-2 align-items-end px-3 py-2 border-bottom">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="add_member">
+          <div class="hr-field" style="flex:1;min-width:220px;">
+            <label for="add_staff">Add staff</label>
+            <select id="add_staff" name="staff_id" class="hr-input" required>
+              <option value="">— Select staff —</option>
+              {% for s in available_staff %}
+              <option value="{{ s.id }}">{{ s.full_name }}{% if s.custom_role %} · {{ s.custom_role.name }}{% endif %} ({{ s.get_role_display }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="hr-btn hr-btn-primary"><i class="fa-solid fa-user-plus"></i> Add</button>
+        </form>
+
+        {% if memberships %}
+        <table class="hr-table mb-0">
+          <thead>
+            <tr><th>Staff</th><th>Designation</th><th style="width:120px;">Role</th><th class="text-end">Actions</th></tr>
+          </thead>
+          <tbody>
+            {% for m in memberships %}
+            <tr>
+              <td>
+                <a href="{% url 'hrms:staff_detail' staff_id=m.staff.id %}" class="d-flex align-items-center gap-2 text-decoration-none">
+                  <span class="hr-avatar">
+                    {% if m.staff.avatar_url %}<img src="{{ m.staff.avatar_url }}" alt="">{% else %}{{ m.staff.initials }}{% endif %}
+                  </span>
+                  <span>
+                    <span class="fw-semibold" style="display:block;color:var(--hr-text-dark);">{{ m.staff.full_name }}</span>
+                    <span class="text-secondary" style="font-size:.72rem;">{{ m.staff.display_name }}</span>
+                  </span>
+                </a>
+              </td>
+              <td class="text-secondary">{{ m.staff.custom_role.name|default:"—" }}</td>
+              <td>
+                {% if m.is_manager %}<span class="hr-badge hr-badge-teacher"><i class="fa-solid fa-star"></i> Manager</span>
+                {% else %}<span class="hr-badge">Member</span>{% endif %}
+              </td>
+              <td class="text-end">
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_manager">
+                  <input type="hidden" name="membership_id" value="{{ m.id }}">
+                  <button type="submit" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;"
+                          title="{% if m.is_manager %}Demote to member{% else %}Promote to manager{% endif %}">
+                    {% if m.is_manager %}<i class="fa-solid fa-star"></i>{% else %}<i class="fa-regular fa-star"></i>{% endif %}
+                  </button>
+                </form>
+                <form method="post" class="d-inline" onsubmit="return confirm('Remove this member from the group?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="remove_member">
+                  <input type="hidden" name="membership_id" value="{{ m.id }}">
+                  <button type="submit" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;color:var(--hr-danger);" title="Remove">
+                    <i class="fa-solid fa-user-minus"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="hr-empty">
+          <i class="fa-solid fa-users" style="font-size:1.3rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+          No members yet. Add staff above.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Group settings -->
+    <div class="col-lg-4">
+      <div class="hr-card p-3">
+        <div class="hr-section-title"><i class="fa-solid fa-pen"></i> Group Settings</div>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_group">
+          <div class="hr-field mb-2">
+            <label for="g_name">Name</label>
+            <input type="text" id="g_name" name="name" class="hr-input" value="{{ group.name }}" required>
+          </div>
+          <div class="hr-field mb-2">
+            <label for="g_desc">Description</label>
+            <input type="text" id="g_desc" name="description" class="hr-input" value="{{ group.description }}">
+          </div>
+          <div class="hr-field mb-2">
+            <label for="g_color">Colour</label>
+            <select id="g_color" name="color" class="hr-input">
+              <option value="">— None —</option>
+              {% for c in color_choices %}
+              <option value="{{ c }}" {% if group.color == c %}selected{% endif %}>{{ c|capfirst }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="row g-2 mb-1">
+            <div class="col-6">
+              <div class="hr-field">
+                <label for="g_work_start">Shift start</label>
+                <input type="time" id="g_work_start" name="work_start" class="hr-input"
+                       value="{{ group.work_start|time:'H:i' }}">
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="hr-field">
+                <label for="g_work_end">Shift end</label>
+                <input type="time" id="g_work_end" name="work_end" class="hr-input"
+                       value="{{ group.work_end|time:'H:i' }}">
+              </div>
+            </div>
+          </div>
+          <p class="hr-hint mb-2">Optional duty window. Overrides the school default shift for this group's members when computing overtime.</p>
+          <div class="hr-field mb-3" style="flex-direction:row;align-items:center;gap:8px;">
+            <input type="checkbox" id="g_active" name="active" {% if group.active %}checked{% endif %}>
+            <label for="g_active" style="text-transform:none;letter-spacing:0;font-size:.85rem;font-weight:600;margin:0;">Active</label>
+          </div>
+          <button type="submit" class="hr-btn hr-btn-primary w-100"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+        </form>
+
+        <hr class="my-3">
+
+        <form method="post" action="{% url 'hrms:staff_group_delete' group_id=group.id %}"
+              onsubmit="return confirm('Delete this group and all its memberships?');">
+          {% csrf_token %}
+          <button type="submit" class="hr-btn w-100" style="color:var(--hr-danger);">
+            <i class="fa-solid fa-trash"></i> Delete Group
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

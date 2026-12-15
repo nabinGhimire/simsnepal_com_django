@@ -1,0 +1,179 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}HRMS Dashboard | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">Staff Attendance</h2>
+      <p class="text-secondary mb-0" style="font-size: .82rem;">
+        {% if school %}{{ school.name }}{% endif %} ·
+        {{ day_weekday_name }}, BS {{ day_bs_str }}{% if is_today %} · <span class="text-success fw-bold">Today</span>{% endif %}
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{{ prev_url }}" class="hr-btn hr-btn-ghost"><i class="fa-solid fa-chevron-left"></i></a>
+      <a href="{{ today_url }}" class="hr-btn {% if is_today %}hr-btn-primary{% else %}hr-btn-ghost{% endif %}">Today</a>
+      <a href="{{ next_url }}" class="hr-btn hr-btn-ghost"><i class="fa-solid fa-chevron-right"></i></a>
+      <a href="{% url 'hrms:staff_list' %}" class="hr-btn"><i class="fa-solid fa-address-book"></i> Staff</a>
+      <a href="{% url 'hrms:attendance' %}?date={{ day_ad }}" class="hr-btn hr-btn-primary">
+        <i class="fa-solid fa-clipboard-check"></i> Mark Attendance
+      </a>
+      <a href="{% url 'hrms:attendance_monthly' %}" class="hr-btn"><i class="fa-solid fa-table-cells"></i> Monthly</a>
+      <a href="{% url 'hrms:attendance_yearly' %}" class="hr-btn"><i class="fa-solid fa-calendar-days"></i> Yearly</a>
+      <a href="{% url 'hrms:export_daily' %}?date={{ day_ad }}" class="hr-btn"><i class="fa-solid fa-file-excel"></i> Export</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Present</div>
+        <div class="fw-bold text-success" style="font-size:1.5rem;">{{ counts.present }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Absent</div>
+        <div class="fw-bold text-danger" style="font-size:1.5rem;">{{ counts.absent }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">On Leave</div>
+        <div class="fw-bold text-warning" style="font-size:1.5rem;">{{ counts.leave }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Half Day</div>
+        <div class="fw-bold" style="font-size:1.5rem;">{{ counts.half_day }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Unmarked</div>
+        <div class="fw-bold text-secondary" style="font-size:1.5rem;">{{ counts.unmarked }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3 col-xl-2">
+      <div class="hr-card p-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Total Staff</div>
+        <div class="fw-bold" style="font-size:1.5rem;">{{ staff_total }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hr-card p-3 mb-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div class="hr-section-title mb-0"><i class="fa-solid fa-clock-rotate-left"></i> Overtime</div>
+      <span class="hr-hint">Holiday work or any time beyond the expected shift.</span>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Today — Staff on OT</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{{ overtime.today_staff }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Today — Overtime</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{{ overtime.today_display }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">This Month — OT Days</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{{ overtime.month_days }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">This Month — Overtime</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{{ overtime.month_display }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hr-card p-3 mb-3">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+      <div class="hr-section-title mb-0"><i class="fa-solid fa-chart-column"></i> This Month — BS {{ month_bs_label }} <span class="text-secondary fw-normal" style="font-size:.8rem;">({{ month_label_ad }})</span></div>
+      <a href="{% url 'hrms:attendance_monthly' %}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;">
+        View monthly grid <i class="fa-solid fa-arrow-right"></i>
+      </a>
+    </div>
+    <div class="row g-3">
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Present</div>
+        <div class="fw-bold text-success" style="font-size:1.4rem;">{{ month_stats.present }}</div>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Absent</div>
+        <div class="fw-bold text-danger" style="font-size:1.4rem;">{{ month_stats.absent }}</div>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">On Leave</div>
+        <div class="fw-bold text-warning" style="font-size:1.4rem;">{{ month_stats.leave }}</div>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Half Day</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{{ month_stats.half_day }}</div>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Records</div>
+        <div class="fw-bold text-secondary" style="font-size:1.4rem;">{{ month_stats.marked }}</div>
+      </div>
+      <div class="col-6 col-md-3 col-xl-2">
+        <div class="text-secondary" style="font-size:.72rem; text-transform:uppercase; letter-spacing:.04em;">Attendance Rate</div>
+        <div class="fw-bold" style="font-size:1.4rem;">{% if month_stats.rate is not None %}{{ month_stats.rate }}%{% else %}—{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hr-card">
+    <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom">
+      <span class="fw-bold" style="font-size:.9rem;">
+        <i class="fa-solid fa-user-slash text-danger me-1"></i> Absent / On Leave today
+      </span>
+      <span class="text-secondary" style="font-size:.78rem;">{{ absent_count }} staff</span>
+    </div>
+    {% if absent_staff %}
+      <table class="hr-table mb-0">
+        <thead>
+          <tr><th>Staff</th><th>Role</th><th>Status</th><th>Remarks</th></tr>
+        </thead>
+        <tbody>
+          {% for row in absent_staff %}
+          <tr>
+            <td>
+              <a href="{% url 'hrms:staff_detail' staff_id=row.staff.id %}" class="d-flex align-items-center gap-2 text-decoration-none">
+                <span class="hr-avatar">
+                  {% if row.staff.avatar_url %}
+                    <img src="{{ row.staff.avatar_url }}" alt="">
+                  {% else %}{{ row.staff.initials }}{% endif %}
+                </span>
+                <span class="fw-semibold" style="color:var(--hr-text-dark);">{{ row.staff.display_name }}</span>
+              </a>
+            </td>
+            <td><span class="hr-badge">{{ row.staff.get_role_display }}</span></td>
+            <td>
+              {% if row.record.status == 'absent' %}<span class="hr-badge hr-badge-danger">Absent</span>
+              {% elif row.record.status == 'leave' %}<span class="hr-badge hr-badge-warn">On Leave</span>
+              {% else %}<span class="hr-badge">Half Day</span>{% endif %}
+            </td>
+            <td class="text-secondary">{{ row.record.remarks|default:"—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="text-center text-secondary py-4" style="font-size:.85rem;">
+        <i class="fa-solid fa-circle-check text-success" style="font-size:1.4rem; display:block; margin-bottom:6px;"></i>
+        No staff marked absent for this day.
+      </div>
+    {% endif %}
+  </div>
+
+  <p class="text-secondary mt-3 mb-0" style="font-size:.78rem;">
+    <i class="fa-solid fa-circle-info me-1"></i>
+    Absent teachers are surfaced on the
+    <a href="{% url 'timetable:substitutions' %}">Timetable → Substitutions</a> page to assign covering teachers.
+  </p>
+</div>
+{% endblock %}

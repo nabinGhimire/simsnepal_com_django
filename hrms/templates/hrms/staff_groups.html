@@ -1,0 +1,95 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}Staff Groups | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">Staff Groups</h2>
+      <p class="text-secondary mb-0" style="font-size:.82rem;">
+        Free-form teams of staff (e.g. Junior Grade, Dance Group). {{ group_total }} group{{ group_total|pluralize }}.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'hrms:staff_roles' %}" class="hr-btn"><i class="fa-solid fa-id-badge"></i> Roles</a>
+      <a href="{% url 'hrms:staff_list' %}" class="hr-btn"><i class="fa-solid fa-address-book"></i> Staff Directory</a>
+    </div>
+  </div>
+
+  <!-- Create group -->
+  <div class="hr-card p-3 mb-3">
+    <div class="hr-section-title"><i class="fa-solid fa-plus"></i> Create Group</div>
+    <form method="post" class="d-flex flex-wrap gap-2 align-items-end">
+      {% csrf_token %}
+      <div class="hr-field" style="flex:1;min-width:200px;">
+        <label for="group_name">Group name</label>
+        <input type="text" id="group_name" name="name" class="hr-input" required
+               placeholder="e.g. Junior Grade">
+      </div>
+      <div class="hr-field" style="flex:1;min-width:200px;">
+        <label for="group_desc">Description</label>
+        <input type="text" id="group_desc" name="description" class="hr-input"
+               placeholder="Optional">
+      </div>
+      <div class="hr-field" style="width:130px;">
+        <label for="group_color">Colour</label>
+        <select id="group_color" name="color" class="hr-input">
+          <option value="">— None —</option>
+          {% for c in color_choices %}
+          <option value="{{ c }}">{{ c|capfirst }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="hr-field" style="width:130px;">
+        <label for="group_work_start">Shift start</label>
+        <input type="time" id="group_work_start" name="work_start" class="hr-input">
+      </div>
+      <div class="hr-field" style="width:130px;">
+        <label for="group_work_end">Shift end</label>
+        <input type="time" id="group_work_end" name="work_end" class="hr-input">
+      </div>
+      <button type="submit" class="hr-btn hr-btn-primary"><i class="fa-solid fa-plus"></i> Create</button>
+    </form>
+  </div>
+
+  {% if groups %}
+  <div class="row g-3">
+    {% for row in groups %}
+    <div class="col-md-6 col-xl-4">
+      <a href="{% url 'hrms:staff_group_detail' group_id=row.group.id %}"
+         class="hr-card p-3 h-100 d-block text-decoration-none" style="color:inherit;">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="hr-avatar {% if row.group.color %}bg-{{ row.group.color }}-lt text-{{ row.group.color }}{% endif %}">
+              <i class="fa-solid fa-people-group"></i>
+            </span>
+            <div>
+              <div class="fw-bold" style="color:var(--hr-text-dark);">{{ row.group.name }}</div>
+              <div class="text-secondary" style="font-size:.75rem;">
+                {{ row.group.description|default:"No description" }}
+              </div>
+            </div>
+          </div>
+          {% if not row.group.active %}<span class="hr-badge">Inactive</span>{% endif %}
+        </div>
+        <div class="d-flex align-items-center gap-2 mt-3">
+          <span class="hr-badge"><i class="fa-solid fa-user"></i> {{ row.member_count }} member{{ row.member_count|pluralize }}</span>
+          <span class="hr-badge hr-badge-teacher"><i class="fa-solid fa-star"></i> {{ row.manager_count }} manager{{ row.manager_count|pluralize }}</span>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="hr-card">
+    <div class="hr-empty">
+      <i class="fa-solid fa-people-group" style="font-size:1.4rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+      No groups yet. Create one above (e.g. "Junior Grade", "Dance Group").
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

@@ -1,0 +1,126 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}Staff Directory | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">Staff Directory</h2>
+      <p class="text-secondary mb-0" style="font-size: .82rem;">
+        {{ staff_total }} staff · teaching &amp; non-teaching
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'hrms:staff_groups' %}" class="hr-btn"><i class="fa-solid fa-people-group"></i> Groups</a>
+      <a href="{% url 'hrms:staff_roles' %}" class="hr-btn"><i class="fa-solid fa-id-badge"></i> Roles</a>
+      {% if is_admin %}
+      <a href="{% url 'hrms:staff_add' %}" class="hr-btn hr-btn-primary">
+        <i class="fa-solid fa-user-plus"></i> Add Staff
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Role category chips -->
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    <a href="{% url 'hrms:staff_list' %}{% if q %}?q={{ q|urlencode }}{% endif %}"
+       class="hr-btn {% if not selected_role %}hr-btn-primary{% endif %}" style="font-size:.78rem;">
+      All ({{ staff_total }})
+    </a>
+    {% for r in role_summary %}
+    <a href="{% url 'hrms:staff_list' %}?role={{ r.key }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_custom_role %}&custom_role={{ selected_custom_role }}{% endif %}{% if selected_group %}&group={{ selected_group }}{% endif %}"
+       class="hr-btn {% if r.active %}hr-btn-primary{% endif %}" style="font-size:.78rem;">
+      {{ r.label }} ({{ r.count }})
+    </a>
+    {% endfor %}
+  </div>
+
+  {% if custom_roles %}
+  <div class="hr-section-title mt-2"><i class="fa-solid fa-id-badge"></i> Designations</div>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    {% for r in custom_roles %}
+    <a href="{% url 'hrms:staff_list' %}?custom_role={{ r.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_role %}&role={{ selected_role }}{% endif %}{% if selected_group %}&group={{ selected_group }}{% endif %}"
+       class="hr-btn {% if r.active %}hr-btn-primary{% endif %}" style="font-size:.78rem;">
+      {{ r.name }} ({{ r.count }})
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if group_tiles %}
+  <div class="hr-section-title mt-2"><i class="fa-solid fa-people-group"></i> Groups</div>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    {% for g in group_tiles %}
+    <a href="{% url 'hrms:staff_list' %}?group={{ g.id }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if selected_role %}&role={{ selected_role }}{% endif %}{% if selected_custom_role %}&custom_role={{ selected_custom_role }}{% endif %}"
+       class="hr-btn {% if g.active %}hr-btn-primary{% endif %}" style="font-size:.78rem;">
+      {{ g.name }} ({{ g.member_count }})
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Search -->
+  <form method="get" class="hr-card p-2 mb-3 d-flex flex-wrap gap-2 align-items-center">
+    <input type="text" name="q" value="{{ q }}" class="hr-input" placeholder="Search name, phone, email, code" style="flex:1;min-width:220px;">
+    {% if selected_role %}<input type="hidden" name="role" value="{{ selected_role }}">{% endif %}
+    {% if selected_custom_role %}<input type="hidden" name="custom_role" value="{{ selected_custom_role }}">{% endif %}
+    {% if selected_group %}<input type="hidden" name="group" value="{{ selected_group }}">{% endif %}
+    <button type="submit" class="hr-btn hr-btn-primary"><i class="fa-solid fa-magnifying-glass"></i> Search</button>
+    {% if q or selected_role or selected_custom_role or selected_group %}<a href="{% url 'hrms:staff_list' %}" class="hr-btn hr-btn-ghost">Clear</a>{% endif %}
+  </form>
+
+  <div class="hr-card">
+    {% if staff %}
+    <table class="hr-table mb-0">
+      <thead>
+        <tr><th>Staff</th><th>Role</th><th>Phone</th><th>Email</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for s in staff %}
+        <tr>
+          <td>
+            <a href="{% url 'hrms:staff_detail' staff_id=s.id %}" class="d-flex align-items-center gap-2 text-decoration-none">
+              <span class="hr-avatar">
+                {% if s.avatar_url %}<img src="{{ s.avatar_url }}" alt="">{% else %}{{ s.initials }}{% endif %}
+              </span>
+              <span>
+                <span class="fw-semibold" style="display:block;color:var(--hr-text-dark);">{{ s.full_name }}</span>
+                <span class="text-secondary" style="font-size:.72rem;">
+                  {% if s.honorific %}{{ s.display_name }}{% if s.staff_code %} · {% endif %}{% endif %}{% if s.staff_code %}{{ s.staff_code }}{% endif %}
+                </span>
+              </span>
+            </a>
+          </td>
+          <td>
+            <span class="hr-badge {% if s.is_teacher %}hr-badge-teacher{% endif %}">{{ s.get_role_display }}</span>
+            {% if s.custom_role %}<div class="text-secondary" style="font-size:.72rem;margin-top:2px;">{{ s.custom_role.name }}</div>{% endif %}
+          </td>
+          <td class="text-secondary">{{ s.phone|default:"—" }}</td>
+          <td class="text-secondary">{{ s.email|default:"—" }}</td>
+          <td>
+            {% if s.status %}<span class="hr-badge hr-badge-teacher">Active</span>
+            {% else %}<span class="hr-badge">Inactive</span>{% endif %}
+          </td>
+          <td class="text-end">
+            {% if is_admin %}
+            <a href="{% url 'hrms:staff_edit' staff_id=s.id %}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;"><i class="fa-solid fa-pen"></i></a>
+            {% endif %}
+            <a href="{% url 'hrms:staff_detail' staff_id=s.id %}" class="hr-btn hr-btn-ghost" style="padding:3px 8px;font-size:.75rem;"><i class="fa-solid fa-eye"></i></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="hr-empty">
+      <i class="fa-solid fa-address-book" style="font-size:1.5rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+      No staff found.
+      {% if is_admin %}Use <strong>Add Staff</strong> to create records, or run the teacher import.{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

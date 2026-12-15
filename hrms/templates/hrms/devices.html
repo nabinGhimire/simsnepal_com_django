@@ -1,0 +1,85 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}Devices | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+      <h2 class="h3 fw-bold mb-0">Biometric Devices</h2>
+      <p class="text-secondary mb-0" style="font-size:.82rem;">
+        ZKTeco terminals that push teacher attendance to this server.
+        {{ device_total }} device{{ device_total|pluralize }}.
+      </p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{% url 'hrms:punches' %}" class="hr-btn">
+        <i class="fa-solid fa-right-to-bracket"></i> Punch Log
+      </a>
+      <a href="{% url 'hrms:device_add' %}" class="hr-btn hr-btn-primary">
+        <i class="fa-solid fa-plus"></i> Register Device
+      </a>
+    </div>
+  </div>
+
+  {% if devices %}
+  <div class="row g-3">
+    {% for d in devices %}
+    <div class="col-md-6 col-xl-4">
+      <div class="hr-card p-3 h-100">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <span class="hr-avatar"><i class="fa-solid fa-fingerprint"></i></span>
+            <div>
+              <div class="fw-bold">{{ d.name }}</div>
+              <div class="text-secondary" style="font-size:.75rem;">
+                SN: <span class="hr-time">{{ d.serial_number }}</span>
+              </div>
+            </div>
+          </div>
+          {% if d.active %}<span class="hr-badge hr-badge-teacher">Active</span>
+          {% else %}<span class="hr-badge hr-badge-danger">Inactive</span>{% endif %}
+        </div>
+        <dl class="hr-kv row g-2 mt-3 mb-0">
+          <div class="col-6"><dt>Location</dt><dd>{{ d.location|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Model</dt><dd>{{ d.model_name|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Punches</dt><dd>{{ d.punch_count }}</dd></div>
+          <div class="col-6"><dt>Last seen</dt>
+            <dd>{% if d.last_seen_at %}{{ d.last_seen_at|date:'Y-m-d H:i' }}{% else %}Never{% endif %}</dd>
+          </div>
+        </dl>
+        <div class="d-flex gap-2 mt-3">
+          <a href="{% url 'hrms:device_edit' device_id=d.id %}" class="hr-btn">
+            <i class="fa-solid fa-pen"></i> Edit
+          </a>
+          <form method="post" action="{% url 'hrms:device_delete' device_id=d.id %}"
+                onsubmit="return confirm('Delete this device? Punches are kept but unlinked.');">
+            {% csrf_token %}
+            <button type="submit" class="hr-btn"><i class="fa-solid fa-trash"></i> Delete</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="hr-card">
+    <div class="hr-empty">
+      <i class="fa-solid fa-fingerprint" style="font-size:1.4rem;display:block;margin-bottom:6px;opacity:.6;"></i>
+      No devices registered yet. Register a terminal to start receiving attendance.
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="hr-card p-3 mt-3">
+    <div class="hr-section-title"><i class="fa-solid fa-circle-info"></i> Device setup</div>
+    <p class="hr-hint mb-0">
+      Point the terminal's server address at this site and register it above with the
+      same serial number (SN). Attendance pushes arrive automatically and roll up into
+      daily staff attendance.
+    </p>
+  </div>
+
+</div>
+{% endblock %}

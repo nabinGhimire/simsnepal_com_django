@@ -1,0 +1,56 @@
+{% extends 'hrms/base.html' %}
+
+{% block title %}{% if device %}Edit Device{% else %}Register Device{% endif %} | HRMS | SIMSnepal{% endblock %}
+
+{% block hr_content %}
+<div class="p-3">
+
+  <div class="mb-3">
+    <a href="{% url 'hrms:devices' %}" class="hr-btn"><i class="fa-solid fa-arrow-left"></i> Devices</a>
+  </div>
+
+  <div class="hr-card p-3" style="max-width:640px;">
+    <div class="hr-section-title">
+      <i class="fa-solid fa-fingerprint"></i>
+      {% if device %}Edit Device{% else %}Register Device{% endif %}
+    </div>
+    <form method="post">
+      {% csrf_token %}
+      <div class="hr-grid">
+        <div class="hr-field">
+          <label for="serial_number">Serial number (SN)</label>
+          <input type="text" id="serial_number" name="serial_number" class="hr-input" required
+                 value="{{ device.serial_number|default:'' }}" placeholder="e.g. 1234567890">
+        </div>
+        <div class="hr-field">
+          <label for="name">Name</label>
+          <input type="text" id="name" name="name" class="hr-input" required
+                 value="{{ device.name|default:'' }}" placeholder="e.g. Main Gate">
+        </div>
+        <div class="hr-field">
+          <label for="location">Location</label>
+          <input type="text" id="location" name="location" class="hr-input"
+                 value="{{ device.location|default:'' }}" placeholder="Optional">
+        </div>
+        <div class="hr-field">
+          <label for="model_name">Model</label>
+          <input type="text" id="model_name" name="model_name" class="hr-input"
+                 value="{{ device.model_name|default:'' }}" placeholder="Optional">
+        </div>
+      </div>
+      <div class="form-check mt-3">
+        <input class="form-check-input" type="checkbox" id="active" name="active"
+               {% if not device or device.active %}checked{% endif %}>
+        <label class="form-check-label" for="active">Active</label>
+      </div>
+      <div class="d-flex gap-2 mt-3">
+        <button type="submit" class="hr-btn hr-btn-primary">
+          <i class="fa-solid fa-floppy-disk"></i> Save
+        </button>
+        <a href="{% url 'hrms:devices' %}" class="hr-btn">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

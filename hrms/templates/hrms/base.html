@@ -1,0 +1,250 @@
+{% extends 'panel/panel-main.html' %}
+{% load static %}
+
+{% block title %}HRMS | SIMSnepal{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+<style>
+  :root {
+    --hr-bg: #f7f9fc;
+    --hr-card-bg: #ffffff;
+    --hr-border: #e9ecef;
+    --hr-text-muted: #6c757d;
+    --hr-text-dark: #212529;
+    --hr-primary: #0ca678;
+    --hr-primary-dark: #099268;
+    --hr-success: #2fb344;
+    --hr-warning: #ffb703;
+    --hr-danger: #e63946;
+    --hr-radius: 10px;
+    --hr-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+  [data-theme="dark"] {
+    --hr-bg: #1a1b26;
+    --hr-card-bg: #232934;
+    --hr-border: #3a3d49;
+    --hr-text-muted: #a0a5b3;
+    --hr-text-dark: #e4e7eb;
+    --hr-primary: #38d9a9;
+    --hr-primary-dark: #0ca678;
+    --hr-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  html, body { background: var(--hr-bg); color: var(--hr-text-dark); }
+  .hr-card { background: var(--hr-card-bg); border: 1px solid var(--hr-border); border-radius: var(--hr-radius); box-shadow: var(--hr-shadow); }
+  .hr-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 0.45rem 0.9rem; font-size: 0.85rem; font-weight: 600;
+    border: 1px solid var(--hr-border); border-radius: 6px;
+    background: var(--hr-card-bg); color: var(--hr-text-dark);
+    text-decoration: none; cursor: pointer; transition: all 0.15s;
+  }
+  .hr-btn:hover { background: var(--hr-border); }
+  .hr-btn-primary { background: var(--hr-primary); color: #fff; border-color: var(--hr-primary); }
+  .hr-btn-primary:hover { background: var(--hr-primary-dark); color: #fff; }
+  .hr-btn-ghost { background: transparent; }
+  .hr-input {
+    padding: 0.4rem 0.7rem; font-size: 0.85rem;
+    border: 1px solid var(--hr-border); border-radius: 6px;
+    background: var(--hr-card-bg); color: var(--hr-text-dark);
+  }
+  .hr-table { width: 100%; font-size: 0.85rem; }
+  .hr-table th {
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--hr-text-muted); padding: 8px 12px; border-bottom: 1px solid var(--hr-border);
+    text-align: left; white-space: nowrap;
+  }
+  .hr-table td { padding: 8px 12px; border-bottom: 1px solid var(--hr-border); vertical-align: middle; }
+  .hr-table tr:last-child td { border-bottom: none; }
+  .hr-avatar {
+    flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--hr-primary); color: #fff; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 700;
+    overflow: hidden;
+  }
+  .hr-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .hr-avatar-lg { flex: 0 0 64px; width: 64px; height: 64px; font-size: 1.4rem; }
+
+  .hr-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; font-size: 0.68rem; font-weight: 600;
+    border-radius: 4px; background: var(--hr-border); color: var(--hr-text-muted);
+  }
+  .hr-badge-teacher { background: rgba(12,166,120,.12); color: var(--hr-primary); }
+  .hr-badge-warn { background: rgba(255,183,3,.14); color: #b8860b; }
+  .hr-badge-danger { background: rgba(230,57,70,.12); color: var(--hr-danger); }
+
+  .hr-field { display: flex; flex-direction: column; gap: 4px; }
+  .hr-field label {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.04em; color: var(--hr-text-muted);
+  }
+  .hr-field input, .hr-field select, .hr-field textarea { width: 100%; }
+  .hr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .hr-section-title {
+    font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.05em; color: var(--hr-text-muted);
+    margin: 0 0 10px 0; display: flex; align-items: center; gap: 6px;
+  }
+  .hr-kv { font-size: 0.85rem; }
+  .hr-kv dt { font-size: 0.68rem; text-transform: uppercase; letter-spacing: .04em; color: var(--hr-text-muted); font-weight: 700; }
+  .hr-kv dd { margin: 2px 0 0 0; color: var(--hr-text-dark); }
+  .hr-empty { text-align: center; color: var(--hr-text-muted); padding: 28px 16px; font-size: 0.85rem; }
+
+  /* Attendance report grids */
+  .hr-att-scroll { overflow-x: auto; }
+  .hr-att-grid th, .hr-att-grid td { text-align: center; padding: 6px 4px; }
+  .hr-att-grid th.hr-att-name, .hr-att-grid td.hr-att-name {
+    text-align: left; padding-left: 12px; position: sticky; left: 0;
+    background: var(--hr-card-bg); z-index: 2; min-width: 150px;
+  }
+  .hr-att-grid thead th { position: sticky; top: 0; background: var(--hr-card-bg); z-index: 1; }
+  .hr-att-grid thead th.hr-att-name { z-index: 3; }
+  .hr-att-today { color: var(--hr-primary); }
+  .hr-att-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 5px; font-size: .62rem; font-weight: 700;
+  }
+  .hr-att-present { background: rgba(12,166,120,.15); color: var(--hr-primary); }
+  .hr-att-absent { background: rgba(230,57,70,.14); color: var(--hr-danger); }
+  .hr-att-leave { background: rgba(255,183,3,.20); color: #b8860b; }
+  .hr-att-half { background: var(--hr-border); color: var(--hr-text-muted); }
+  .hr-att-none { background: transparent; color: var(--hr-text-muted); opacity: .3; }
+  .hr-att-cellnum {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 30px; padding: 2px 6px; border-radius: 6px; font-size: .78rem; font-weight: 700;
+  }
+  .hr-att-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .74rem; color: var(--hr-text-muted); }
+  .hr-att-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .hr-att-grid td.hr-att-otday { background: rgba(255,183,3,.12); }
+
+  /* Per-staff month calendar */
+  .hr-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .hr-cal-head {
+    text-align: center; font-size: .68rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .04em; color: var(--hr-text-muted); padding-bottom: 4px;
+  }
+  .hr-cal-cell {
+    min-height: 46px; border-radius: 7px; border: 1px solid var(--hr-border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: .72rem; gap: 2px; background: var(--hr-card-bg);
+  }
+  .hr-cal-cell.is-blank { border: none; background: transparent; }
+  .hr-cal-day { font-weight: 700; }
+  .hr-cal-tag { font-size: .58rem; font-weight: 700; letter-spacing: .03em; }
+  .hr-cal-present { background: rgba(12,166,120,.12); border-color: rgba(12,166,120,.35); }
+  .hr-cal-present .hr-cal-tag { color: var(--hr-primary); }
+  .hr-cal-absent { background: rgba(230,57,70,.12); border-color: rgba(230,57,70,.35); }
+  .hr-cal-absent .hr-cal-tag { color: var(--hr-danger); }
+  .hr-cal-leave { background: rgba(255,183,3,.15); border-color: rgba(255,183,3,.4); }
+  .hr-cal-leave .hr-cal-tag { color: #b8860b; }
+  .hr-cal-half { background: var(--hr-border); }
+  .hr-cal-half .hr-cal-tag { color: var(--hr-text-muted); }
+  .hr-cal-today { outline: 2px solid var(--hr-primary); outline-offset: -2px; }
+  .hr-cal-cell.hr-cal-ot { outline: 2px dashed rgba(255,183,3,.85); outline-offset: -2px; }
+
+  /* Overtime / time-tracking */
+  .hr-ot {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 1px 6px; border-radius: 4px; font-size: .64rem; font-weight: 700;
+    background: rgba(255,183,3,.20); color: #b8860b;
+  }
+  .hr-time { font-variant-numeric: tabular-nums; font-size: .82rem; }
+  .hr-hint { font-size: .72rem; color: var(--hr-text-muted); }
+
+  /* Inline row edit — view mode by default, edit mode on demand */
+  .hr-edit-block, .hr-edit-inline { display: none; }
+  .hr-edit-row.editing .hr-view-only { display: none; }
+  .hr-edit-row.editing .hr-edit-block { display: block; }
+  .hr-edit-row.editing .hr-edit-inline { display: inline-flex; align-items: center; gap: 4px; }
+</style>
+{% endblock extra_css %}
+
+{% block navbar %}
+<!-- HRMS Sub-Navbar -->
+<div class="navbar-expand-md">
+  <div class="collapse navbar-collapse" id="navbar-menu">
+    <div class="navbar navbar-light bg-white border-bottom shadow-xs">
+      <div class="container-xl">
+        <ul class="navbar-nav">
+          <li class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:dashboard' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-gauge text-success"></i>
+              </span>
+              <span class="nav-link-title">Dashboard</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'staff_list' or request.resolver_match.url_name == 'staff_add' or request.resolver_match.url_name == 'staff_edit' or request.resolver_match.url_name == 'staff_detail' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:staff_list' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-address-book text-success"></i>
+              </span>
+              <span class="nav-link-title">Staff</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'attendance' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:attendance' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-user-check text-success"></i>
+              </span>
+              <span class="nav-link-title">Attendance</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'attendance_monthly' or request.resolver_match.url_name == 'attendance_yearly' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:attendance_monthly' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-chart-column text-success"></i>
+              </span>
+              <span class="nav-link-title">Reports</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'staff_groups' or request.resolver_match.url_name == 'staff_group_detail' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:staff_groups' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-people-group text-success"></i>
+              </span>
+              <span class="nav-link-title">Groups</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'staff_roles' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:staff_roles' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-id-badge text-success"></i>
+              </span>
+              <span class="nav-link-title">Roles</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'devices' or request.resolver_match.url_name == 'device_add' or request.resolver_match.url_name == 'device_edit' or request.resolver_match.url_name == 'punches' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:devices' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-fingerprint text-success"></i>
+              </span>
+              <span class="nav-link-title">Devices</span>
+            </a>
+          </li>
+          <li class="nav-item {% if request.resolver_match.url_name == 'settings' %}active{% endif %}">
+            <a class="nav-link font-weight-bold" href="{% url 'hrms:settings' %}">
+              <span class="nav-link-icon d-md-none d-lg-inline-block">
+                <i class="fa-solid fa-gear text-success"></i>
+              </span>
+              <span class="nav-link-title">Settings</span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock navbar %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="row">
+    <div class="col-12">
+      {% block hr_content %}
+      {% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock content %}
