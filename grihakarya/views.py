@@ -812,6 +812,71 @@ def grihakarya_homework_list(request):
 
 
 @login_required
+def grihakarya_templates(request):
+    """Admin: manage reusable, subject-agnostic homework templates.
+
+    A template is a school-wide fill-in form, e.g.
+    ``Book Page No {{page}}, Question No {{questions}}``. Teachers pick a
+    template in the homework webview and fill the placeholder values. Templates
+    are not tied to any grade or subject, so the same form is reusable everywhere.
+    """
+    user = request.user
+    try:
+        branchuser = BranchUser.objects.select_related('school').get(user=user)
+    except BranchUser.DoesNotExist:
+        return HttpResponse('Sorry! Not allowed. <a href="/">Home</a>')
+
+    if not branchuser.admin_status:
+        messages.error(request, 'Only administrators can manage homework templates.')
+        return redirect('grihakarya:dashboard')
+
+    school = branchuser.school
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'delete':
+            template = get_object_or_404(
+                HomeworkTemplate, pk=request.POST.get('template_id') or 0, school=school
+            )
+            name = template.name
+            template.delete()
+            messages.success(request, f'Template "{name}" deleted.')
+            return redirect('grihakarya:templates')
+
+        name = (request.POST.get('name') or '').strip()
+        template_text = (request.POST.get('template_text') or '').strip()
+        is_active = request.POST.get('is_active', '1') == '1'
+        template_id = request.POST.get('template_id')
+
+        if not name or not template_text:
+            messages.error(request, 'Template name and body are both required.')
+        elif template_id:
+            template = get_object_or_404(HomeworkTemplate, pk=template_id, school=school)
+            template.name = name
+            template.template_text = template_text
+            template.is_active = is_active
+            template.save()
+            messages.success(request, f'Template "{name}" updated.')
+        else:
+            HomeworkTemplate.objects.create(
+                school=school, name=name, template_text=template_text, is_active=is_active,
+            )
+            messages.success(request, f'Template "{name}" created.')
+        return redirect('grihakarya:templates')
+
+    templates = HomeworkTemplate.objects.filter(school=school)
+    context = {
+        'branchuser': branchuser,
+        'school': school,
+        'is_admin': True,
+        'templates': templates,
+        'template_count': templates.count(),
+    }
+    return render(request, 'grihakarya/homework_templates.html', context)
+
+
+@login_required
 def grihakarya_edit_entry(request, pk):
     """Edit a single HomeworkEntry. Records an audit log on every text change."""
     from .models import HomeworkEntryAuditLog

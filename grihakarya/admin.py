@@ -17,9 +17,10 @@ class HomeworkEntryAdmin(admin.ModelAdmin):
 
 
 class HomeworkTemplateAdmin(admin.ModelAdmin):
-    list_display = ('grade', 'subject', 'template_text')
-    list_select_related = ('grade', 'subject')
-    search_fields = ('template_text', 'subject__subject', 'grade__grade_name')
+    list_display = ('name', 'school', 'placeholders', 'is_active')
+    list_select_related = ('school',)
+    list_filter = ('is_active', 'school')
+    search_fields = ('name', 'template_text')
 
 
 class HomeworkComplainAdmin(admin.ModelAdmin):

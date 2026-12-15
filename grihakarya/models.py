@@ -1,7 +1,9 @@
+import re
+
 from django.db import models
 from django.contrib.auth.models import User
 
-from sms.models import Homework, Subject, SchoolGrade, Section
+from sms.models import Homework, SchoolBranch, Subject, SchoolGrade, Section
 
 
 class HomeworkEntry(models.Model):
@@ -47,17 +49,34 @@ class HomeworkEntryAuditLog(models.Model):
 
 
 class HomeworkTemplate(models.Model):
-    """Reusable subject->text homework template per grade."""
-    grade = models.ForeignKey(SchoolGrade, on_delete=models.CASCADE, related_name='hw_templates')
-    subject = models.ForeignKey(Subject, on_delete=models.CASCADE)
+    """Reusable, subject-agnostic homework template.
+
+    The body may contain placeholders such as ``{{page}}`` or ``{{questions}}``.
+    A teacher picks a template in the homework webview and fills the placeholder
+    values; the composed text becomes the homework for a subject. Templates are
+    shared across the whole school, so they are not tied to any grade or subject.
+    """
+    PLACEHOLDER_RE = re.compile(r'\{\{\s*([\w.-]+)\s*\}\}')
+
+    school = models.ForeignKey(
+        SchoolBranch, on_delete=models.CASCADE, related_name='hw_templates'
+    )
+    name = models.CharField(max_length=255)
     template_text = models.TextField()
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = (('grade', 'subject'),)
-        ordering = ['grade__grade_name', 'subject__subject']
+        ordering = ['name']
 
     def __str__(self):
-        return f"Template {self.grade.grade_name} / {self.subject.subject}"
+        return self.name
+
+    @property
+    def placeholders(self):
+        """Distinct placeholder names in the body, in first-appearance order."""
+        return list(dict.fromkeys(self.PLACEHOLDER_RE.findall(self.template_text or '')))
 
 
 class HomeworkComplain(models.Model):

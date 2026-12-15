@@ -1,0 +1,291 @@
+{% extends 'grihakarya/base.html' %}
+{% load static %}
+
+{% block title %}Homework Templates | SIMSnepal{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<style>
+  .tpl-page-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+  .tpl-page-head h6 {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--att-text-dark);
+    margin: 0 0 3px;
+  }
+  .tpl-page-head p {
+    font-size: 0.8rem;
+    color: var(--att-text-muted);
+    margin: 0;
+    max-width: 640px;
+    line-height: 1.45;
+  }
+  .tpl-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+  .tpl-card {
+    background: var(--att-card-bg);
+    border: 1px solid var(--att-border);
+    border-radius: var(--att-radius);
+    box-shadow: var(--att-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .tpl-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--att-border);
+  }
+  .tpl-card-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--att-text-dark);
+  }
+  .tpl-badge {
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+  .tpl-badge.on { background: #e8f5e9; color: #2e7d32; }
+  .tpl-badge.off { background: var(--att-border); color: var(--att-text-muted); }
+  .tpl-card-body { padding: 12px 14px; flex: 1; }
+  .tpl-body-text {
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--att-text-dark);
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--att-bg);
+    border: 1px solid var(--att-border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    max-height: 140px;
+    overflow: auto;
+  }
+  .tpl-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+  }
+  .tpl-fields .chip {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--att-primary);
+    background: rgba(0,136,119,0.1);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+  .tpl-fields .none {
+    font-size: 0.7rem;
+    color: var(--att-text-muted);
+    font-style: italic;
+  }
+  .tpl-card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 9px 14px;
+    border-top: 1px solid var(--att-border);
+    background: var(--att-bg);
+  }
+  .tpl-empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--att-text-muted);
+    font-size: 0.9rem;
+    border: 1px dashed var(--att-border);
+    border-radius: var(--att-radius);
+    background: var(--att-card-bg);
+  }
+  .tpl-hint {
+    font-size: 0.74rem;
+    color: var(--att-text-muted);
+    line-height: 1.5;
+    margin-top: 6px;
+  }
+  .tpl-hint code {
+    background: rgba(0,0,0,0.06);
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 0.72rem;
+  }
+</style>
+{% endblock extra_css %}
+
+{% block grihakarya_content %}
+
+<div class="tpl-page-head">
+  <div>
+    <h6>Homework Templates</h6>
+    <p>
+      Reusable fill-in forms shared across the whole school. A template is not tied to any
+      subject. Write placeholders like <code>&#123;&#123;page&#125;&#125;</code> / <code>&#123;&#123;questions&#125;&#125;</code>
+      and the teacher fills the values in the homework webview, e.g.
+      “Book Page Number 12, Question number/s 1,2,3”.
+    </p>
+  </div>
+  <button type="button" class="att-btn att-btn-primary" data-bs-toggle="modal" data-bs-target="#createTemplateModal">
+    <i class="fa-solid fa-plus me-1"></i>New Template
+  </button>
+</div>
+
+{% if messages %}{% for message in messages %}
+<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %} py-2" style="font-size:0.85rem;">{{ message }}</div>
+{% endfor %}{% endif %}
+
+{% if templates %}
+<div class="tpl-grid">
+  {% for t in templates %}
+  <div class="tpl-card">
+    <div class="tpl-card-head">
+      <span class="tpl-card-name">{{ t.name }}</span>
+      {% if t.is_active %}
+      <span class="tpl-badge on">Active</span>
+      {% else %}
+      <span class="tpl-badge off">Inactive</span>
+      {% endif %}
+    </div>
+    <div class="tpl-card-body">
+      <div class="tpl-body-text">{{ t.template_text }}</div>
+      <div class="tpl-fields">
+        {% for p in t.placeholders %}
+        <span class="chip">{{ p }}</span>
+        {% empty %}
+        <span class="none">No placeholders — inserts as-is</span>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="tpl-card-actions">
+      <form method="POST" onsubmit="return confirm('Delete this template?');" class="m-0">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="delete">
+        <input type="hidden" name="template_id" value="{{ t.id }}">
+        <button type="submit" class="att-btn att-btn-ghost" style="color:#d63939;">
+          <i class="fa-solid fa-trash me-1"></i>Delete
+        </button>
+      </form>
+      <button type="button" class="att-btn att-btn-ghost edit-template-btn"
+              data-id="{{ t.id }}"
+              data-name="{{ t.name }}"
+              data-body="{{ t.template_text }}"
+              data-active="{% if t.is_active %}1{% else %}0{% endif %}">
+        <i class="fa-solid fa-pen me-1"></i>Edit
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="tpl-empty">
+  <i class="fa-solid fa-file-lines mb-2" style="font-size:1.6rem;opacity:0.5;"></i>
+  <p class="mb-0">No templates yet. Create your first one — teachers will see it in the homework webview.</p>
+</div>
+{% endif %}
+
+<!-- Create modal -->
+<div class="modal fade" id="createTemplateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header py-2">
+        <h5 class="modal-title" style="font-size:0.95rem;">New Homework Template</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" style="font-size:0.8rem;font-weight:600;">Template Name</label>
+          <input type="text" name="name" class="att-input w-100" placeholder="e.g. Book Page / Question" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" style="font-size:0.8rem;font-weight:600;">Template Body</label>
+          <textarea name="template_text" class="att-input w-100" rows="4"
+                    placeholder="Book Page Number &#123;&#123;page&#125;&#125;, Question number/s &#123;&#123;questions&#125;&#125;" required></textarea>
+          <div class="tpl-hint">
+            Use <code>&#123;&#123;name&#125;&#125;</code> for each value the teacher must fill in.
+            The teacher sees one input per placeholder.
+          </div>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_active" value="1" id="createActive" checked>
+          <label class="form-check-label" for="createActive" style="font-size:0.82rem;">Active (visible to teachers)</label>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="att-btn att-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit modal -->
+<div class="modal fade" id="editTemplateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="POST" class="modal-content" id="editTemplateForm">
+      {% csrf_token %}
+      <input type="hidden" name="template_id" id="editTemplateId">
+      <div class="modal-header py-2">
+        <h5 class="modal-title" style="font-size:0.95rem;">Edit Homework Template</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" style="font-size:0.8rem;font-weight:600;">Template Name</label>
+          <input type="text" name="name" id="editTemplateName" class="att-input w-100" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label" style="font-size:0.8rem;font-weight:600;">Template Body</label>
+          <textarea name="template_text" id="editTemplateBody" class="att-input w-100" rows="4" required></textarea>
+          <div class="tpl-hint">
+            Use <code>&#123;&#123;name&#125;&#125;</code> for each value the teacher must fill in.
+          </div>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="is_active" value="1" id="editActive">
+          <label class="form-check-label" for="editActive" style="font-size:0.82rem;">Active (visible to teachers)</label>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="att-btn att-btn-ghost" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-floppy-disk me-1"></i>Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% block extra_js %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var editModalEl = document.getElementById('editTemplateModal');
+    if (!editModalEl) return;
+    var editModal = new bootstrap.Modal(editModalEl);
+    document.querySelectorAll('.edit-template-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.getElementById('editTemplateId').value = btn.dataset.id;
+        document.getElementById('editTemplateName').value = btn.dataset.name;
+        document.getElementById('editTemplateBody').value = btn.dataset.body;
+        document.getElementById('editActive').checked = btn.dataset.active === '1';
+        editModal.show();
+      });
+    });
+  });
+</script>
+{% endblock %}
+{% endblock grihakarya_content %}

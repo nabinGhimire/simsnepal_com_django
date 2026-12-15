@@ -23,6 +23,13 @@
     .subject-name {font-size: .92rem; font-weight: 700; color: #008877;}
     .student-count {font-size: .72rem; font-weight: 600; color: #6c757d; background: #f1f5f4; padding: 3px 9px; border-radius: 999px; white-space: nowrap;}
     .auto-grow {display: block; width: 100%; font-size: 16px; line-height: 1.45; min-height: 52px; max-height: 320px; padding: 10px 12px; border: 1px solid #ced9d7; border-radius: 10px; resize: none; overflow-y: auto;}
+    .template-fill-wrap {margin-top: 8px;}
+    .template-fill-wrap .tpl-select {font-size: .85rem; border-radius: 10px;}
+    .tpl-fill {margin-top: 8px;}
+    .tpl-fields-form {display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; background: #f4f7f6; border: 1px solid #e4ebea; border-radius: 10px; padding: 10px;}
+    .tpl-field {flex: 1 1 120px; min-width: 110px;}
+    .tpl-field label {display: block; font-size: .7rem; font-weight: 600; color: #6c757d; margin-bottom: 3px; text-transform: capitalize;}
+    .tpl-fill-actions {display: flex; gap: 6px; flex: 0 0 auto;}
     .save-bar {position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08);}
     .save-summary {flex: 1; font-size: .78rem; color: #6c757d; line-height: 1.3;}
     .save-summary strong {color: #2c3e50;}
@@ -83,6 +90,15 @@
                       <span class="student-count">{{ entry.students_count }} students</span>
                     </div>
                     <textarea name="{{ entry.field_name }}" class="auto-grow" rows="2" placeholder="Enter homework for {{ entry.subject }}...">{{ entry.text }}</textarea>
+                    {% if homework_templates %}
+                    <div class="template-fill-wrap">
+                      <select class="form-select form-select-sm tpl-select">
+                        <option value="">Use a template…</option>
+                        {% for t in homework_templates %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+                      </select>
+                      <div class="tpl-fill"></div>
+                    </div>
+                    {% endif %}
                   </div>
                 {% empty %}
                   <div class="text-center text-secondary py-4">No subjects assigned in this class.</div>
@@ -104,6 +120,7 @@
     </form>
   </div>
 
+  {{ templates_payload|json_script:"templatesData" }}
   <script src="https://cdn.hamro.com/hamro/js/nepali.datepicker.v4.0.1.min.js" type="text/javascript"></script>
   <script>
     (function () {
@@ -111,6 +128,11 @@
       if (!form) return;
 
       var inputs = Array.prototype.slice.call(form.querySelectorAll('.auto-grow'));
+
+      var templatesDataEl = document.getElementById('templatesData');
+      var TEMPLATES = templatesDataEl ? JSON.parse(templatesDataEl.textContent) : [];
+      var tplById = {};
+      TEMPLATES.forEach(function (t) { tplById[String(t.id)] = t; });
 
       function autoGrow(el) {
         el.style.height = 'auto';
@@ -128,6 +150,88 @@
       inputs.forEach(function (input) {
         input.addEventListener('input', function () { autoGrow(input); updateSummary(); });
         autoGrow(input);
+      });
+      function applyTemplateText(row, text) {
+        var area = row && row.querySelector('.auto-grow');
+        if (!area) return;
+        area.value = text;
+        autoGrow(area);
+        updateSummary();
+      }
+
+      function composeTemplate(template, values) {
+        return template.body.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, function (match, name) {
+          var value = values[name];
+          return (value === undefined || value === null) ? '' : value;
+        });
+      }
+
+      function buildFillForm(row, select, template) {
+        var fill = row.querySelector('.tpl-fill');
+        fill.innerHTML = '';
+        if (!template.fields || !template.fields.length) {
+          applyTemplateText(row, template.body);
+          select.value = '';
+          return;
+        }
+        var wrap = document.createElement('div');
+        wrap.className = 'tpl-fields-form';
+        template.fields.forEach(function (field) {
+          var group = document.createElement('div');
+          group.className = 'tpl-field';
+          var label = document.createElement('label');
+          label.textContent = field;
+          var input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'form-control form-control-sm tpl-input';
+          input.setAttribute('data-field', field);
+          input.placeholder = field;
+          group.appendChild(label);
+          group.appendChild(input);
+          wrap.appendChild(group);
+        });
+        var actions = document.createElement('div');
+        actions.className = 'tpl-fill-actions';
+        var insertBtn = document.createElement('button');
+        insertBtn.type = 'button';
+        insertBtn.className = 'btn btn-teal btn-sm';
+        insertBtn.innerHTML = '<i class="ti ti-check me-1"></i>Insert';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-outline-secondary btn-sm';
+        cancelBtn.textContent = 'Cancel';
+        actions.appendChild(insertBtn);
+        actions.appendChild(cancelBtn);
+        wrap.appendChild(actions);
+        fill.appendChild(wrap);
+
+        insertBtn.addEventListener('click', function () {
+          var values = {};
+          wrap.querySelectorAll('.tpl-input').forEach(function (input) {
+            values[input.getAttribute('data-field')] = input.value;
+          });
+          applyTemplateText(row, composeTemplate(template, values));
+          select.value = '';
+          fill.innerHTML = '';
+        });
+        cancelBtn.addEventListener('click', function () {
+          select.value = '';
+          fill.innerHTML = '';
+        });
+        var first = wrap.querySelector('.tpl-input');
+        if (first) first.focus();
+      }
+
+      form.querySelectorAll('.tpl-select').forEach(function (select) {
+        select.addEventListener('change', function () {
+          var row = select.closest('.subject-row');
+          var fill = row && row.querySelector('.tpl-fill');
+          if (!row || !fill) return;
+          fill.innerHTML = '';
+          var template = tplById[select.value];
+          if (!template) return;
+          buildFillForm(row, select, template);
+        });
       });
       updateSummary();
 

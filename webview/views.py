@@ -13,7 +13,7 @@ from django.urls import reverse
 import logging
 from types import SimpleNamespace
 from sms.models import EduSession, SchoolBranch, SchoolGrade, Section, Subject, Student, StudentSession, Homework, MarkObtained, SchoolTerm, Teacher, TeacherSubjectAccess, BranchUser, LiveResult
-from grihakarya.models import HomeworkEntry, HomeworkEntryAuditLog
+from grihakarya.models import HomeworkEntry, HomeworkEntryAuditLog, HomeworkTemplate
 
 
 User = get_user_model()
@@ -1836,6 +1836,20 @@ def teacher_homework(request):
                     'name': entry.subject.subject if entry.subject else 'General',
                 })
 
+        # School-wide, subject-agnostic templates the teacher can fill in.
+        school_templates = list(
+            HomeworkTemplate.objects.filter(school=selected_school, is_active=True)
+        )
+        templates_payload = [
+            {
+                'id': t.id,
+                'name': t.name,
+                'body': t.template_text,
+                'fields': t.placeholders,
+            }
+            for t in school_templates
+        ]
+
         def parse_homework_json(value):
             try:
                 data = json.loads(value or '{}')
@@ -2028,6 +2042,8 @@ def teacher_homework(request):
                 'selected_date': bs_display,
                 'message': message,
                 'token': token,
+                'homework_templates': school_templates,
+                'templates_payload': templates_payload,
                 'grouped_ui': build_grouped_ui(build_homework_map()),
             })
 
@@ -2040,6 +2056,8 @@ def teacher_homework(request):
             'available_schools': available_schools,
             'selected_date': bs_display,
             'token': token,
+            'homework_templates': school_templates,
+            'templates_payload': templates_payload,
             'grouped_ui': build_grouped_ui(homework_map),
             'message': "",
         })

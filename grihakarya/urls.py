@@ -7,6 +7,7 @@ app_name = 'grihakarya'
 urlpatterns = [
     path('', views.grihakarya_homework_dashboard, name='dashboard'),
     path('homeworks/', views.grihakarya_homework_list, name='homeworks'),
+    path('templates/', views.grihakarya_templates, name='templates'),
     path('entries/<int:pk>/edit/', views.grihakarya_edit_entry, name='edit_entry'),
     path('entries/<int:pk>/history/', views.grihakarya_entry_history, name='entry_history'),
 
