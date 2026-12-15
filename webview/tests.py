@@ -1,11 +1,31 @@
 from decimal import Decimal
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase
 
-from .views import _is_parent_term_published, parent_result_detail
+from sms.models import ResultManagement
+from .views import (
+    _is_parent_term_published,
+    _parse_marks_input,
+    parent_result_detail,
+)
+
+
+class TeacherMarksInputTests(SimpleTestCase):
+    def test_accepts_blank_and_boundary_values(self):
+        self.assertEqual(_parse_marks_input('', 100), (0, True, ''))
+        self.assertEqual(_parse_marks_input('0', 100), (0, True, '0'))
+        self.assertEqual(_parse_marks_input('100', 100), (100, True, '100'))
+
+    def test_rejects_non_integer_and_out_of_range_values(self):
+        for value in ('abc', '-1', '101'):
+            with self.subTest(value=value):
+                parsed, valid, raw = _parse_marks_input(value, 100)
+                self.assertFalse(valid)
+                self.assertEqual(raw, value)
+                self.assertEqual(parsed, value if value == 'abc' else int(value))
 
 
 class ParentResultPublicationTests(SimpleTestCase):
@@ -44,7 +64,13 @@ class ParentResultPublicationTests(SimpleTestCase):
         )
         grade = SimpleNamespace(id=12, grade_name='FIVE')
         session = SimpleNamespace(id=2)
-        term = SimpleNamespace(id=7, status_id=3, active=True, term_name='First Terminal')
+        term = SimpleNamespace(
+            id=7,
+            status_id=3,
+            active=True,
+            term_name='First Terminal',
+            name_in_short='FT',
+        )
         student_session = SimpleNamespace(
             grade=grade,
             section='A',
@@ -74,14 +100,22 @@ class ParentResultPublicationTests(SimpleTestCase):
             'total_fm': Decimal('100'),
             'percentage': Decimal('70'),
         }
+        subject_query = MagicMock()
+        subject_query.order_by.return_value = [subject]
 
         with patch('webview.views.validate_webview_token', return_value='9876543210') as _, \
              patch('webview.views.get_current_session', return_value=session) as _, \
              patch('webview.views.Student.objects.select_related') as student_select, \
              patch('webview.views.SchoolTerm.objects.select_related') as term_select, \
+             patch('sms.models.SchoolTerm.objects.get', return_value=term), \
+             patch('sms.models.Subject.objects.filter', return_value=subject_query), \
              patch('webview.views.StudentSession.objects.filter') as enrollment_filter, \
              patch('webview.views.LiveResult.objects.filter') as live_result_filter, \
              patch('exam.models.GradeResultConfig.objects.filter') as config_filter, \
+             patch(
+                 'sms.models.ResultManagement.objects.get',
+                 side_effect=ResultManagement.DoesNotExist,
+             ), \
              patch('exam.func.calculate_student_result', return_value=calculation) as calculate_result, \
              patch('webview.views.MarkObtained.objects.filter', return_value=[]) as _, \
              patch('exam.models.SchoolTerminology.objects.filter') as terminology_filter, \
@@ -111,14 +145,11 @@ class ParentResultPublicationTests(SimpleTestCase):
             response = parent_result_detail(request)
 
         self.assertEqual(response, 'rendered')
-        self.assertEqual(render_result.call_args.args[1], 'webview/parent_result_detail.html')
-        self.assertEqual(render_result.call_args.args[2]['gpa'], Decimal('3.83'))
         self.assertEqual(
-            render_result.call_args.args[2]['result_type_label'],
-            'New Grading System',
+            render_result.call_args.args[1],
+            'webview/parent_result_detail_grade.html',
         )
-        self.assertEqual(
-            render_result.call_args.args[2]['ledger_type_label'],
-            'Grade Ledger',
-        )
+        self.assertEqual(render_result.call_args.args[2]['gpa'], 3.83)
+        self.assertEqual(render_result.call_args.args[2]['grading_type'], 2)
+        self.assertEqual(render_result.call_args.args[2]['ledger_type'], 2)
         self.assertEqual(calculate_result.call_args.args[5]['calculation_type'], 'weighted')

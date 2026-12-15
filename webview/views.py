@@ -53,6 +53,19 @@ def normalize_nepali_phone(phone_str):
     return phone
 
 
+def _parse_marks_input(raw_value, maximum):
+    raw_value = (raw_value or '').strip()
+    if not raw_value:
+        return 0, True, ''
+    try:
+        value = int(raw_value)
+    except (TypeError, ValueError):
+        return raw_value, False, raw_value
+    if value < 0 or value > maximum:
+        return value, False, raw_value
+    return value, True, raw_value
+
+
 def find_webview_user(phone=None, hamro_uuid=None, username=None):
     """Resolve a Django user from the identifiers sent by the mobile app."""
     from sms.models import PlatformUserMapping
@@ -590,8 +603,7 @@ def parent_result_detail(request):
                 year=current_session,
                 school_term=term
             )
-            import json as _json
-            term_calc_data = _json.loads(term_calc.term_calculation)
+            term_calc_data = json.loads(term_calc.term_calculation)
             
             # Build term list from calculation (terms with weight > 0)
             for key, value in term_calc_data.items():
@@ -602,7 +614,7 @@ def parent_result_detail(request):
                         term_list.append(int(key))
                     except SchoolTerm.DoesNotExist:
                         continue
-        except (ResultManagement.DoesNotExist, _json.JSONDecodeError):
+        except (ResultManagement.DoesNotExist, json.JSONDecodeError):
             term_calc_data = {}
             term_list = [term.id]
             term_acronym[term.id] = term.name_in_short or term.term_name[:3]
@@ -2261,10 +2273,19 @@ def teacher_marks_entry(request):
                 "error_message": "Required parameters are missing. Please reopen the page from the app."
             })
 
-        grade = SchoolGrade.objects.filter(id=grade_id).first()
-        section = Section.objects.filter(id=section_id).first()
-        subject = Subject.objects.filter(id=subject_id).first()
-        term_exam = SchoolTerm.objects.filter(id=term_id).first()
+        grade = SchoolGrade.objects.filter(
+            id=grade_id, session=current_session
+        ).first()
+        section = Section.objects.filter(
+            id=section_id, grade=grade, session=current_session
+        ).first() if grade else None
+        subject = Subject.objects.filter(
+            id=subject_id, grade=grade, session=current_session,
+            branch=grade.school, status=True,
+        ).first() if grade else None
+        term_exam = SchoolTerm.objects.filter(
+            id=term_id, school=grade.school, year=current_session, active=True
+        ).first() if grade else None
         if not (grade and section and subject and term_exam):
             return render(request, "webview/error.html", {
                 "error_title": "Invalid Selection",
@@ -2308,12 +2329,51 @@ def teacher_marks_entry(request):
             )
         }
 
-        def posted_marks(field_name, limit):
-            try:
-                value = int(request.POST.get(field_name) or 0)
-            except (TypeError, ValueError):
-                return 0
-            return max(0, min(value, limit))
+        posted_rows = {}
+        validation_error = ''
+        if request.method == "POST":
+            for student_session in students:
+                reg_no = student_session.student.reg_no
+                is_absent = request.POST.get(f"{reg_no}_absent") == "1"
+                th_mo, th_valid, th_raw = _parse_marks_input(
+                    request.POST.get(f"{reg_no}_th"), fullmark.th_fm
+                )
+                pr_mo, pr_valid, pr_raw = _parse_marks_input(
+                    request.POST.get(f"{reg_no}_pr"), fullmark.pr_fm
+                )
+                if is_absent:
+                    th_mo = pr_mo = 0
+                    th_valid = pr_valid = True
+                elif not th_valid or not pr_valid:
+                    validation_error = (
+                        'Enter whole-number marks within the maximum shown '
+                        'for every student. No marks were saved.'
+                    )
+                posted_rows[reg_no] = {
+                    'th_mo': th_mo,
+                    'pr_mo': pr_mo,
+                    'is_absent': is_absent,
+                    'th_raw': th_raw,
+                    'pr_raw': pr_raw,
+                }
+
+            if not validation_error:
+                for student_session in students:
+                    student = student_session.student
+                    marks = posted_rows[student.reg_no]
+                    MarkObtained.objects.update_or_create(
+                        student=student,
+                        school=school,
+                        grade=grade,
+                        term=term_exam,
+                        subject=subject,
+                        session=current_session,
+                        defaults={
+                            'th_mo': marks['th_mo'],
+                            'pr_mo': marks['pr_mo'],
+                            'is_absent': marks['is_absent'],
+                        },
+                    )
 
         new_desc = {}
         for student_session in students:
@@ -2321,18 +2381,13 @@ def teacher_marks_entry(request):
             reg_no = student.reg_no
 
             if request.method == "POST":
-                is_absent = request.POST.get(f"{reg_no}_absent") == "1"
-                th_mo = 0 if is_absent else posted_marks(f"{reg_no}_th", fullmark.th_fm)
-                pr_mo = 0 if is_absent else posted_marks(f"{reg_no}_pr", fullmark.pr_fm)
-                MarkObtained.objects.update_or_create(
-                    student=student,
-                    school=school,
-                    grade=grade,
-                    term=term_exam,
-                    subject=subject,
-                    session=current_session,
-                    defaults={'th_mo': th_mo, 'pr_mo': pr_mo, 'is_absent': is_absent},
-                )
+                marks = posted_rows[reg_no]
+                is_absent = marks['is_absent']
+                th_mo = marks['th_mo']
+                pr_mo = marks['pr_mo']
+                if validation_error:
+                    th_mo = marks['th_raw']
+                    pr_mo = marks['pr_raw']
             else:
                 mo = marks_dict.get(reg_no)
                 is_absent = mo.is_absent if mo else False
@@ -2357,7 +2412,8 @@ def teacher_marks_entry(request):
             "fullmark": fullmark,
             "new_desc": new_desc,
             "token": token,
-            "success": request.method == "POST",
+            "success": request.method == "POST" and not validation_error,
+            "validation_error": validation_error,
         }
         return render(request, "webview/teacher_marks_form.html", context)
 
