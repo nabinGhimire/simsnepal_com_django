@@ -2749,7 +2749,7 @@ def edgradeitems(request, gradelevel):
             assign_section = True
         elif assign_item == "teacher":
             teacher = True
-            teachers = Teacher.objects.filter(added_by=user)
+            teachers = Teacher.objects.filter(teacher__branchuser__school=schoolbranch, teacher__branchuser__status=True).distinct().select_related('teacher', 'teacher__hamro_profile')
 
         add = request.GET.get("add")
         if add == "section":
@@ -2761,7 +2761,7 @@ def edgradeitems(request, gradelevel):
             student = True
         elif add == "teacher":
             teacher = True
-            teachers = Teacher.objects.filter(added_by=user)
+            teachers = Teacher.objects.filter(teacher__branchuser__school=schoolbranch, teacher__branchuser__status=True).distinct().select_related('teacher', 'teacher__hamro_profile')
         elif add == "attendance":
             students = students.filter(status=True)
             attendance = True
