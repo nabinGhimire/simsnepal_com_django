@@ -1,0 +1,17 @@
+{% for row in grade_rows %}
+  <label class="d-flex align-items-center gap-2" style="font-size:.82rem;">
+    <input type="checkbox" name="{{ name }}" value="{{ row.grade.id }}_0"
+           {% if row.grade.id in grade_ids %}checked{% endif %}>
+    <strong>Grade {{ row.grade.grade_name }}</strong>
+    <span class="text-muted">(all sections)</span>
+  </label>
+  {% for s in row.sections %}
+  <label class="d-flex align-items-center gap-2 ms-4" style="font-size:.8rem;">
+    <input type="checkbox" name="{{ name }}" value="{{ row.grade.id }}_{{ s.id }}"
+           {% if s.id in section_ids %}checked{% endif %}>
+    Section {{ s.section }}
+  </label>
+  {% endfor %}
+{% empty %}
+  <div class="text-muted" style="font-size:.78rem;">No grades configured.</div>
+{% endfor %}

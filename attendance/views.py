@@ -14,7 +14,9 @@ from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 
 from sms.models import Student, SchoolGrade, Section, StudentSession, Subject, SchoolBranch, EduSession, BranchUser, GradeLevel
-from .models import DailyAttendance, AttendanceAuditLog, AttendanceHoliday
+from .models import DailyAttendance, AttendanceAuditLog
+from patro.models import CalendarEvent, CalendarEventScope
+from patro import services as patro_services
 import nepali_datetime
 
 NEPALI_MONTHS = [
@@ -100,68 +102,29 @@ def get_current_session(request):
 
 
 def get_holiday_scopes(school, ad_date):
-    """Return the list of (grade_id, section_id) scopes on holiday for a date.
+    """Return attendance-holiday rules active on ``ad_date``.
 
-    A scope of (None, None) means the whole school; (grade_id, None) means the
-    whole grade; (grade_id, section_id) means a single section. Used to test a
-    single date cheaply in one query.
+    Thin wrapper over :func:`patro.services.holiday_rules_on` kept for the
+    existing call sites (dashboard, reports, webview). Pass the result to
+    :func:`scope_is_holiday` to test a specific class cheaply.
     """
-    if not school:
-        return []
-    return list(
-        AttendanceHoliday.objects.filter(
-            school=school, date_from__lte=ad_date, date_to__gte=ad_date
-        ).values_list('grade_id', 'section_id')
-    )
+    return patro_services.holiday_rules_on(school, ad_date)
 
 
 def scope_is_holiday(holiday_scopes, grade_id, section_id):
-    """Return True if (grade_id, section_id) is covered by any holiday scope."""
-    for h_grade, h_section in holiday_scopes:
-        if (h_grade is None or h_grade == grade_id) and (h_section is None or h_section == section_id):
-            return True
-    return False
+    """Return True if (grade_id, section_id) is on holiday for the rules."""
+    return patro_services.scope_is_holiday(holiday_scopes, grade_id, section_id)
 
 
 def get_holiday_dates(school, grade=None, section=None, start_ad=None, end_ad=None):
     """Return the set of AD dates that are holidays for a class scope.
 
-    A holiday applies when its grade scope is empty (all grades) or matches the
-    requested grade, and its section scope is empty (all sections) or matches the
-    requested section. When no grade is requested (school-wide aggregate), only
-    school-wide holidays (grade is null) apply; when no section is requested,
-    only section-less holidays apply.
+    ``grade``/``section`` may be model instances or ids (or None for a
+    school-wide aggregate — only events that apply to everyone match).
     """
-    if not school:
-        return set()
-    qs = AttendanceHoliday.objects.filter(school=school)
-    if start_ad is not None:
-        qs = qs.filter(date_to__gte=start_ad)
-    if end_ad is not None:
-        qs = qs.filter(date_from__lte=end_ad)
-
-    if grade is not None:
-        qs = qs.filter(Q(grade__isnull=True) | Q(grade=grade))
-        if section is not None:
-            qs = qs.filter(Q(section__isnull=True) | Q(section=section))
-        else:
-            qs = qs.filter(section__isnull=True)
-    else:
-        qs = qs.filter(grade__isnull=True)
-
-    dates = set()
-    for h in qs:
-        d = h.date_from
-        e = h.date_to
-        if start_ad is not None and d < start_ad:
-            d = start_ad
-        if end_ad is not None and e > end_ad:
-            e = end_ad
-        cur = d
-        while cur <= e:
-            dates.add(cur)
-            cur += timedelta(days=1)
-    return dates
+    grade_id = getattr(grade, 'id', grade) if grade is not None else None
+    section_id = getattr(section, 'id', section) if section is not None else None
+    return patro_services.holiday_dates_for(school, grade_id, section_id, start_ad, end_ad)
 
 
 @login_required
@@ -2331,17 +2294,25 @@ def attendance_holidays(request):
             ad_from, ad_to = ad_to, ad_from
             bs_from, bs_to = bs_to, bs_from
 
-        AttendanceHoliday.objects.create(
+        event = CalendarEvent.objects.create(
             school=school,
-            grade=grade,
-            section=section,
+            session=current_session,
+            event_type='holiday',
+            title=reason or 'Holiday',
             date_from=ad_from,
             date_to=ad_to,
             nepali_date_from=bs_from,
             nepali_date_to=bs_to,
-            reason=reason or None,
+            days_of_week=127,
+            applies_to_all=(grade is None and section is None),
+            affects_attendance=True,
+            is_active=True,
             created_by=request.user,
         )
+        if grade or section:
+            CalendarEventScope.objects.create(
+                event=event, relation='include', grade=grade, section=section,
+            )
 
         if grade:
             scope = f"Grade {grade.grade_name}" + (f" - {section.section}" if section else "")
@@ -2354,8 +2325,12 @@ def attendance_holidays(request):
         )
         return redirect(_holiday_next(request))
 
-    holidays = AttendanceHoliday.objects.filter(school=school).select_related(
-        'grade', 'section', 'created_by'
+    holidays = (
+        CalendarEvent.objects
+        .filter(school=school, affects_attendance=True, is_active=True)
+        .prefetch_related('scopes__grade', 'scopes__section')
+        .select_related('created_by')
+        .order_by('-date_from')
     )
 
     grade_sections_map = {}
@@ -2380,7 +2355,7 @@ def attendance_holiday_delete(request, pk):
         return redirect('attendance:holidays')
 
     school = get_current_school(request)
-    holiday = get_object_or_404(AttendanceHoliday, pk=pk, school=school)
+    holiday = get_object_or_404(CalendarEvent, pk=pk, school=school)
     holiday.delete()
     messages.success(request, 'Holiday removed. Attendance on those days will be counted again.')
     return redirect(_holiday_next(request))

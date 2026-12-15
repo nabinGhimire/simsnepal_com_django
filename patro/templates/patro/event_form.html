@@ -1,0 +1,194 @@
+{% extends 'patro/base.html' %}
+
+{% block page_header %}
+<div class="page-header d-print-none py-3">
+  <div class="container-xl">
+    <div class="row g-2 align-items-center">
+      <div class="col">
+        <div class="page-pretitle text-secondary">
+          <a href="{% url 'patro:calendar' %}" class="text-secondary text-decoration-none">
+            <i class="ti ti-arrow-left"></i> Back to Calendar
+          </a>
+        </div>
+        <h2 class="page-title" style="color:var(--pt-primary);">
+          <i class="ti ti-calendar-plus me-2"></i>{% if is_edit %}Edit Event{% else %}Add Event / Holiday{% endif %}
+        </h2>
+      </div>
+      {% if is_edit %}
+      <div class="col-auto ms-auto">
+        <form method="POST" action="{% url 'patro:event_delete' event.id %}"
+              onsubmit="return confirm('Remove this event?');">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'patro:calendar' %}">
+          <button type="submit" class="pt-btn pt-btn-danger"><i class="ti ti-trash"></i> Delete</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock page_header %}
+
+{% block patro_content %}
+<div class="pt-page">
+  <div class="container-xl py-3">
+    <form method="POST"
+          action="{% if is_edit %}{% url 'patro:event_edit' event.id %}{% else %}{% url 'patro:event_add' %}{% endif %}">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="row g-3">
+        <div class="col-12 col-lg-7">
+          <div class="pt-card p-3">
+            <div class="mb-3">
+              <label class="pt-label">Title</label>
+              <input type="text" name="title" class="pt-input" maxlength="255" required
+                     value="{{ event.title|default:'' }}" placeholder="e.g. Dashain Holiday, Term Exam">
+            </div>
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label class="pt-label">Type</label>
+                <select name="event_type" class="pt-select">
+                  {% for value, label in event_types %}
+                  <option value="{{ value }}" {% if event and event.event_type == value %}selected{% elif not event and value == default_type %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-sm-6 d-flex align-items-end">
+                <label class="d-flex align-items-center gap-2 mb-1" style="font-size:.82rem;">
+                  <input type="checkbox" name="affects_attendance" value="1"
+                         {% if event.affects_attendance %}checked{% endif %}>
+                  Exclude from attendance counts (holiday)
+                </label>
+              </div>
+            </div>
+            <div id="examHint" class="pt-note" style="display:none;">
+              <i class="ti ti-info-circle"></i>
+              <span>An exam <em>event</em> is just a marker. To schedule each paper with its
+              grade, date and time, use the
+              <a href="{% url 'exam:routine_add' %}">Exam Routine builder</a>.</span>
+            </div>
+            <div class="row g-3 mt-0">
+              <div class="col-sm-6">
+                <label class="pt-label">From (BS)</label>
+                <input type="text" id="id_date_from" name="date_from" class="pt-input"
+                       autocomplete="off" style="cursor:pointer;" required
+                       value="{% if event.nepali_date_from %}{{ event.nepali_date_from }}{% else %}{{ default_date }}{% endif %}">
+              </div>
+              <div class="col-sm-6">
+                <label class="pt-label">To (BS)</label>
+                <input type="text" id="id_date_to" name="date_to" class="pt-input"
+                       autocomplete="off" style="cursor:pointer;" required
+                       value="{% if event.nepali_date_to %}{{ event.nepali_date_to }}{% else %}{{ default_date }}{% endif %}">
+              </div>
+            </div>
+            <div class="row g-3 mt-0">
+              <div class="col-sm-6">
+                <label class="pt-label">Start time (optional)</label>
+                <input type="time" name="start_time" class="pt-input"
+                       value="{% if event.start_time %}{{ event.start_time|time:'H:i' }}{% endif %}">
+              </div>
+              <div class="col-sm-6">
+                <label class="pt-label">End time (optional)</label>
+                <input type="time" name="end_time" class="pt-input"
+                       value="{% if event.end_time %}{{ event.end_time|time:'H:i' }}{% endif %}">
+              </div>
+            </div>
+            <div class="mt-3">
+              <label class="pt-label">Description (optional)</label>
+              <textarea name="description" class="pt-textarea" rows="3">{{ event.description|default:'' }}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-5">
+          <div class="pt-card p-3 mb-3">
+            <label class="pt-label">Who is this for? (optional)</label>
+            <div class="text-muted mb-2" style="font-size:.7rem;">
+              Tick the groups to inform — useful for meetings &amp; notices.
+            </div>
+            <div class="d-flex flex-column gap-1">
+              {% for value, label in audience_choices %}
+              <label class="d-flex align-items-center gap-2" style="font-size:.85rem;">
+                <input type="checkbox" name="audience" value="{{ value }}"
+                       {% if value in selected_audiences %}checked{% endif %}>
+                {{ label }}
+              </label>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="pt-card p-3">
+            <label class="pt-label">Applies to</label>
+            <div class="d-flex flex-column gap-1 mb-3">
+              <label class="d-flex align-items-center gap-2" style="font-size:.85rem;">
+                <input type="radio" name="applies_to" value="all"
+                       {% if not event or event.applies_to_all %}checked{% endif %}>
+                All classes
+              </label>
+              <label class="d-flex align-items-center gap-2" style="font-size:.85rem;">
+                <input type="radio" name="applies_to" value="selected"
+                       {% if event and not event.applies_to_all %}checked{% endif %}>
+                Selected classes only
+              </label>
+            </div>
+
+            <div id="includeBlock" class="mb-3" style="display:none;">
+              <label class="pt-label">Include these classes</label>
+              <div class="pt-scroll" style="max-height:220px;overflow:auto;border:1px solid var(--pt-border);border-radius:6px;padding:8px;">
+                {% include 'patro/_scope_tree.html' with name='include_scope' grade_ids=include_grade_ids section_ids=include_section_ids %}
+              </div>
+            </div>
+
+            <div class="mb-1">
+              <label class="pt-label">But NOT these classes (optional)</label>
+              <div class="pt-scroll" style="max-height:220px;overflow:auto;border:1px solid var(--pt-border);border-radius:6px;padding:8px;">
+                {% include 'patro/_scope_tree.html' with name='exclude_scope' grade_ids=exclude_grade_ids section_ids=exclude_section_ids %}
+              </div>
+              <div class="text-muted mt-1" style="font-size:.7rem;">
+                Example: mark a holiday for <em>All classes</em> but exclude Grade 10 — other classes
+                are off while Grade 10 runs normally.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-3">
+        <a href="{% url 'patro:calendar' %}" class="pt-btn">Cancel</a>
+        <button type="submit" class="pt-btn pt-btn-primary">
+          <i class="ti ti-device-floppy"></i> {% if is_edit %}Save Changes{% else %}Save Event{% endif %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock patro_content %}
+
+{% block patro_scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    patroInitBsPicker("id_date_from");
+    patroInitBsPicker("id_date_to");
+
+    var includeBlock = document.getElementById("includeBlock");
+    var radios = document.querySelectorAll("input[name='applies_to']");
+    function refreshInclude() {
+      var selected = document.querySelector("input[name='applies_to']:checked");
+      includeBlock.style.display = (selected && selected.value === "selected") ? "block" : "none";
+    }
+    radios.forEach(function (r) { r.addEventListener("change", refreshInclude); });
+    refreshInclude();
+
+    var typeSel = document.querySelector("select[name='event_type']");
+    var examHint = document.getElementById("examHint");
+    function refreshExamHint() {
+      if (examHint) {
+        examHint.style.display = (typeSel && typeSel.value === "exam") ? "flex" : "none";
+      }
+    }
+    if (typeSel) { typeSel.addEventListener("change", refreshExamHint); }
+    refreshExamHint();
+  });
+</script>
+{% endblock patro_scripts %}

@@ -116,7 +116,7 @@
                   {% endif %}
                 </td>
                 <td class="text-center font-weight-bold">{{ h.day_count }}</td>
-                <td style="font-size:0.8rem;">{{ h.reason|default:"—" }}</td>
+                <td style="font-size:0.8rem;">{{ h.title|default:"—" }}</td>
                 <td style="font-size:0.75rem;color:var(--att-text-muted);">
                   {% if h.created_by %}{{ h.created_by.get_full_name|default:h.created_by.username }}{% else %}—{% endif %}
                   <br>{{ h.created_at|date:"d M Y" }}
