@@ -270,12 +270,14 @@
   </div>
 </div>
 
+{% endblock grihakarya_content %}
+
 {% block extra_js %}
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var editModalEl = document.getElementById('editTemplateModal');
     if (!editModalEl) return;
-    var editModal = new bootstrap.Modal(editModalEl);
+    var editModal = bootstrap.Modal.getOrCreateInstance(editModalEl);
     document.querySelectorAll('.edit-template-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         document.getElementById('editTemplateId').value = btn.dataset.id;
@@ -288,4 +290,3 @@
   });
 </script>
 {% endblock %}
-{% endblock grihakarya_content %}
