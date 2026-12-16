@@ -1703,6 +1703,7 @@ def teacher_concerns(request):
                     'reg_no': ss.student.reg_no,
                     'roll_no': ss.roll_no,
                     'note': (rec.note or '') if rec else '',
+                    'category': rec.category if rec else 'homework',
                     'severity': rec.severity if rec else 'low',
                 })
             return rows
@@ -1711,8 +1712,10 @@ def teacher_concerns(request):
         if request.method == "POST":
             action = request.POST.get("action")
             if action == "save_remarks":
-                category = request.POST.get('category') or 'homework'
-                severity = request.POST.get('severity') or 'low'
+                valid_categories = {c[0] for c in Remark.CATEGORY_CHOICES}
+                valid_severities = {s[0] for s in Remark.SEVERITY_CHOICES}
+                batch_category = request.POST.get('category') or 'homework'
+                batch_severity = request.POST.get('severity') or 'low'
                 batch_text = (request.POST.get('batch_remarks') or '').strip()
                 # Tie the remark to a subject only when the class has exactly one.
                 subject_obj = meta['subject_obj'] if len(meta['subjects']) == 1 else None
@@ -1722,24 +1725,32 @@ def teacher_concerns(request):
                     reg_no = ss.student.reg_no
                     if mode == 'batch':
                         text = batch_text
+                        row_category = batch_category
+                        row_severity = batch_severity
                     else:
                         text = (request.POST.get(f"remarks_{reg_no}") or '').strip()
+                        row_category = request.POST.get(f"category_{reg_no}") or 'homework'
+                        row_severity = request.POST.get(f"severity_{reg_no}") or 'low'
                     if not text:
                         continue
+                    if row_category not in valid_categories:
+                        row_category = 'homework'
+                    if row_severity not in valid_severities:
+                        row_severity = 'low'
 
                     existing = Remark.objects.filter(
                         school=selected_school,
                         student=ss.student,
                         remark_date=remark_date,
-                        category=category,
+                        category=row_category,
                         subject=subject_obj,
                         active=True,
                     ).first()
                     if existing:
-                        if existing.note != text or existing.severity != severity:
+                        if existing.note != text or existing.severity != row_severity:
                             old_note = existing.note
                             existing.note = text
-                            existing.severity = severity
+                            existing.severity = row_severity
                             existing.teacher = user
                             existing.save(update_fields=['note', 'severity', 'teacher', 'updated_at'])
                             RemarkEditLog.objects.create(
@@ -1755,9 +1766,9 @@ def teacher_concerns(request):
                             grade=selected_grade,
                             section=selected_section,
                             subject=subject_obj,
-                            category=category,
+                            category=row_category,
                             note=text,
-                            severity=severity,
+                            severity=row_severity,
                             remark_date=remark_date,
                             visibility='private',
                             status='open',

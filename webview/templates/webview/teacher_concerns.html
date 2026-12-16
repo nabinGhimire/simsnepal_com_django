@@ -19,6 +19,10 @@
     .student-row td {vertical-align: middle;}
     .student-name {font-weight: 600; font-size: .9rem;}
     .remarks-card {padding: 12px;}
+    .student-card {background: #fff; border: 1px solid #e4ebea; border-radius: 14px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.04);}
+    .student-card-head {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;}
+    .roll-badge {font-size: .7rem; font-weight: 600; color: #6c757d; background: #f1f5f4; padding: 3px 9px; border-radius: 999px; white-space: nowrap;}
+    .mini-label {display: block; font-size: .7rem; font-weight: 600; color: #6c757d; margin-bottom: 3px;}
     .save-bar {position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08);}
     .btn-check:checked + .btn-outline-teal {background: #008877; color: #fff; border-color: #008877;}
     .btn-outline-teal {color: #008877; border-color: #008877;}
@@ -62,7 +66,7 @@
     </form>
 
     {% if mode == 'one_by_one' %}
-    <!-- One-by-One: per-student remarks -->
+    <!-- One-by-One: per-student remarks with individual category & severity -->
     <form method="POST" action="">
       <input type="hidden" name="token" value="{{ token }}">
       <input type="hidden" name="school_id" value="{{ selected_school.id }}">
@@ -70,45 +74,39 @@
       <input type="hidden" name="section_id" value="{{ selected_section.id }}">
       <input type="hidden" name="date" value="{{ selected_date }}">
       <input type="hidden" name="mode" value="one_by_one">
-      <div class="filter-card">
-        <div class="row g-2">
+
+      {% for row in rows %}
+      <div class="student-card">
+        <div class="student-card-head">
+          <span class="student-name">{{ row.student.name }}</span>
+          <span class="roll-badge">Roll {{ row.roll_no }}</span>
+        </div>
+        <div class="row g-2 mb-2">
           <div class="col-6">
-            <label>Category</label>
-            <select name="category" class="form-select form-select-sm">
-              <option value="homework">Homework</option>
-              <option value="behavior">Behavior</option>
-              <option value="cleanliness">Cleanliness</option>
-              <option value="regularity">Regularity</option>
-              <option value="other">Other</option>
+            <label class="mini-label">Category</label>
+            <select name="category_{{ row.reg_no }}" class="form-select form-select-sm">
+              <option value="homework" {% if row.category == 'homework' %}selected{% endif %}>Homework</option>
+              <option value="behavior" {% if row.category == 'behavior' %}selected{% endif %}>Behavior</option>
+              <option value="cleanliness" {% if row.category == 'cleanliness' %}selected{% endif %}>Cleanliness</option>
+              <option value="regularity" {% if row.category == 'regularity' %}selected{% endif %}>Regularity</option>
+              <option value="other" {% if row.category == 'other' %}selected{% endif %}>Other</option>
             </select>
           </div>
           <div class="col-6">
-            <label>Severity</label>
-            <select name="severity" class="form-select form-select-sm">
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
+            <label class="mini-label">Severity</label>
+            <select name="severity_{{ row.reg_no }}" class="form-select form-select-sm">
+              <option value="low" {% if row.severity == 'low' %}selected{% endif %}>Low</option>
+              <option value="medium" {% if row.severity == 'medium' %}selected{% endif %}>Medium</option>
+              <option value="high" {% if row.severity == 'high' %}selected{% endif %}>High</option>
             </select>
           </div>
         </div>
+        <textarea name="remarks_{{ row.reg_no }}" class="form-control form-control-sm" rows="2" placeholder="Enter remarks...">{{ row.note }}</textarea>
       </div>
-      <div class="card border-0 shadow-sm" style="border-radius: 14px; overflow: hidden;">
-        <div class="table-responsive">
-          <table class="table table-sm mb-0">
-            <thead><tr><th style="width: 40%">Student</th><th>Remarks</th></tr></thead>
-            <tbody>
-              {% for row in rows %}
-              <tr class="student-row">
-                <td><span class="student-name">{{ row.student.name }}</span><div class="text-secondary" style="font-size:.72rem;">Roll {{ row.roll_no }}</div></td>
-                <td><textarea name="remarks_{{ row.reg_no }}" class="form-control form-control-sm" rows="2" placeholder="Enter remarks...">{{ row.note }}</textarea></td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="2" class="text-center py-4">No students</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </div>
+      {% empty %}
+      <div class="class-card text-center py-4 text-secondary">No students</div>
+      {% endfor %}
+
       <div class="save-bar">
         <button type="submit" name="action" value="save_remarks" class="btn btn-teal w-100 py-2" style="border-radius: 10px;"><i class="ti ti-device-floppy me-2"></i> Save Remarks</button>
       </div>
