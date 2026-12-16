@@ -583,6 +583,11 @@
 
   <!-- Tabler JS -->
   <script src="{% static 'tabler/js/tabler.min.js' %}"></script>
+  <script>
+    // Tabler's bundle exposes Bootstrap as window.tabler.bootstrap (no global `bootstrap`).
+    // Alias it so existing custom code using `bootstrap.Modal`, `bootstrap.Tooltip`, etc. works.
+    window.bootstrap = window.bootstrap || (window.tabler && window.tabler.bootstrap);
+  </script>
 
   {% block scripts %}
   <script>
