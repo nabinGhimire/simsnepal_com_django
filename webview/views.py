@@ -1544,7 +1544,12 @@ def teacher_attendance(request):
 
 
 def teacher_concerns(request):
-    """Teacher adds remarks per student - admin marks concerns from panel."""
+    """Teacher adds remarks per student: school -> class/section -> students.
+
+    The flow mirrors attendance/homework: pick a school, then a class the teacher
+    actually teaches, then enter per-student remarks. Remarks are stored in the
+    concerns app's ``Remark`` model so admins see them in the Concerns dashboard.
+    """
     try:
         token = request.GET.get('token') or request.POST.get('token')
         user = validate_webview_token(request, "teacher")
@@ -1562,37 +1567,39 @@ def teacher_concerns(request):
                 "error_message": "No active academic session configured."
             })
 
-        # Determine admin status
+        # Determine admin status (badge only)
         from sms.models import BranchUser
         branch_users = BranchUser.objects.filter(user=user, status=True)
         is_admin = branch_users.filter(admin_status=True).exists() or user.is_superuser
 
-        # Identify available schools
-        if is_admin:
-            if user.is_superuser:
-                available_schools = list(SchoolBranch.objects.filter(status=True))
-            else:
-                available_schools = [bu.school for bu in branch_users if bu.admin_status]
-        else:
-            # Teacher-specific schools
-            ts_access = TeacherSubjectAccess.objects.filter(
-                teacher=user, session=current_session, status=True
-            ).select_related('grade__school', 'grade__level', 'section', 'subject', 'teacher')
-            if not ts_access.exists():
-                return render(request, "webview/error.html", {
-                    "error_title": "No Subjects Assigned",
-                    "error_message": "You have no subjects or classes assigned. Please contact the administrator."
-                })
-            schools_from_access = list(set(
-                t.grade.school for t in ts_access if t.grade and t.grade.school
-            ))
-            if branch_users:
-                available_schools = list(set(schools_from_access + [bu.school for bu in branch_users]))
-            else:
-                available_schools = schools_from_access
-
+        # A teacher can only remark on classes they teach, so schools and classes
+        # always come from subject assignments.
+        ts_access = TeacherSubjectAccess.objects.filter(
+            teacher=user, session=current_session, status=True
+        ).select_related('grade__school', 'grade__level', 'section', 'subject')
+        if not ts_access.exists():
+            return render(request, "webview/error.html", {
+                "error_title": "No Subjects Assigned",
+                "error_message": "You have no subjects or classes assigned. Please contact the administrator."
+            })
+        available_schools = sorted(
+            set(t.grade.school for t in ts_access if t.grade and t.grade.school),
+            key=lambda school: school.id,
+        )
         if not available_schools:
             return render(request, "webview/error.html", {"error_title": "No Classes", "error_message": "You have no assigned subjects."})
+
+        # Remark date (BS). Remark.remark_date is a NepaliDateField (stores BS).
+        selected_date_str = request.GET.get('date') or request.POST.get('date')
+        try:
+            parts = [int(p) for p in selected_date_str.split('-')] if selected_date_str else []
+        except (TypeError, ValueError):
+            parts = []
+        if len(parts) == 3 and 2050 <= parts[0] <= 2120:
+            remark_date = nepali_datetime.date(parts[0], parts[1], parts[2])
+        else:
+            remark_date = nepali_datetime.date.today()
+        selected_date_display = f"{remark_date.year}-{remark_date.month:02d}-{remark_date.day:02d}"
 
         # School selection
         school_id = request.GET.get('school_id') or request.POST.get('school_id')
@@ -1601,122 +1608,185 @@ def teacher_concerns(request):
                 "schools": available_schools,
                 "token": token,
                 "next_url": request.path,
+                "selected_date": selected_date_display,
             })
+        selected_school = next(
+            (school for school in available_schools if str(school.id) == str(school_id)),
+            available_schools[0],
+        )
 
-        if school_id:
-            try:
-                selected_school = SchoolBranch.objects.get(id=school_id)
-            except SchoolBridge.DoesNotExist:
-                selected_school = available_schools[0]
-        else:
-            selected_school = available_schools[0]
-
-        # Date selection
-        selected_date_str = request.GET.get('date')
-        if selected_date_str:
-            try:
-                parts = selected_date_str.split('-')
-                selected_date = nepali_datetime.date(int(parts[0]), int(parts[1]), int(parts[2]))
-            except Exception:
-                selected_date = nepali_datetime.date.today()
-        else:
-            selected_date = nepali_datetime.date.today()
-
-        # Get teacher's students by class
-        ts_access = TeacherSubjectAccess.objects.filter(
-            teacher=user, session=current_session, status=True
-        ).select_related('grade__school', 'grade__level', 'section', 'subject', 'teacher')
+        # Classes the teacher teaches in the selected school.
+        allowed_classes = {}
+        for entry in ts_access:
+            if not entry.grade or not entry.section or entry.grade.school_id != selected_school.id:
+                continue
+            key = (entry.grade_id, entry.section_id)
+            meta = allowed_classes.setdefault(key, {
+                'grade': entry.grade,
+                'section': entry.section,
+                'subjects': [],
+                'subject_obj': entry.subject,
+            })
+            subject_name = entry.subject.subject if entry.subject else ''
+            if subject_name and subject_name not in meta['subjects']:
+                meta['subjects'].append(subject_name)
 
         students_by_class = {}
-        for entry in ts_access:
-            key = (entry.grade_id, entry.section_id)
-            if key not in students_by_class:
-                students_by_class[key] = StudentSession.objects.filter(
-                    grade_id=entry.grade_id,
-                    section_id=entry.section_id,
+        for key in allowed_classes:
+            students_by_class[key] = list(
+                StudentSession.objects.filter(
+                    grade_id=key[0],
+                    section_id=key[1],
                     session=current_session,
-                    status=True
+                    status=True,
                 ).select_related('student', 'grade', 'section').order_by('roll_no', 'student__name')
+            )
 
-        # Build class data
-        class_data = {}
-        for entry in ts_access:
-            key = (entry.grade_id, entry.section_id)
-            school_name = entry.grade.school.name
-            class_name = f"Grade {entry.grade.grade_name} - Section {entry.section.section}"
+        # Class selection happens before students are shown.
+        grade_id = request.GET.get('grade_id') or request.POST.get('grade_id')
+        section_id = request.GET.get('section_id') or request.POST.get('section_id')
+        selected_key = None
+        if grade_id and section_id:
+            try:
+                candidate_key = (int(grade_id), int(section_id))
+            except (TypeError, ValueError):
+                candidate_key = None
+            if candidate_key in allowed_classes:
+                selected_key = candidate_key
+        if selected_key is None and len(allowed_classes) == 1:
+            selected_key = next(iter(allowed_classes))
+        if selected_key is None:
+            class_items = [
+                SimpleNamespace(grade=meta['grade'], section=meta['section'])
+                for meta in allowed_classes.values()
+            ]
+            return render(request, "webview/teacher_select_step.html", {
+                "step": "class",
+                "school": selected_school,
+                "items": class_items,
+                "token": token,
+                "selected_date": selected_date_display,
+            })
 
-            if key not in class_data:
-                class_data[school_name] = {}
+        meta = allowed_classes[selected_key]
+        selected_grade = meta['grade']
+        selected_section = meta['section']
+        selected_class = f"Grade {selected_grade.grade_name} - Section {selected_section.section}"
+        class_students = students_by_class.get(selected_key, [])
 
-            if class_name not in class_data[school_name]:
-                class_data[school_name][class_name] = {
-                    'subject': entry.subject,
-                    'grade_id': entry.grade_id,
-                    'section_id': entry.section_id,
-                    'students': students_by_class.get(key, []),
-                }
+        mode = request.GET.get('mode') or request.POST.get('mode') or 'one_by_one'
+        if mode not in ('one_by_one', 'batch'):
+            mode = 'one_by_one'
 
-        # Handle POST
+        from concerns.models import Remark, RemarkEditLog
+
+        def build_existing_remarks():
+            """Latest active remark per student for this class/date (form prefill)."""
+            mapping = {}
+            if class_students:
+                reg_nos = [ss.student_id for ss in class_students]
+                for remark in Remark.objects.filter(
+                    school=selected_school,
+                    student_id__in=reg_nos,
+                    remark_date=remark_date,
+                    active=True,
+                ).order_by('created_at'):
+                    mapping[remark.student_id] = remark
+            return mapping
+
+        def build_rows(existing_remarks):
+            rows = []
+            for ss in class_students:
+                rec = existing_remarks.get(ss.student_id)
+                rows.append({
+                    'student': ss.student,
+                    'reg_no': ss.student.reg_no,
+                    'roll_no': ss.roll_no,
+                    'note': (rec.note or '') if rec else '',
+                    'severity': rec.severity if rec else 'low',
+                })
+            return rows
+
+        # POST: save remarks as Remark rows for the selected class.
         if request.method == "POST":
             action = request.POST.get("action")
-            date = request.POST.get("date")
-
             if action == "save_remarks":
+                category = request.POST.get('category') or 'homework'
+                severity = request.POST.get('severity') or 'low'
+                batch_text = (request.POST.get('batch_remarks') or '').strip()
+                # Tie the remark to a subject only when the class has exactly one.
+                subject_obj = meta['subject_obj'] if len(meta['subjects']) == 1 else None
+
                 saved = 0
-                for school_name, classes in class_data.items():
-                    for class_name, data in classes.items():
-                        for ss in data['students']:
-                            reg_no = ss.student.reg_no
-                            remarks = request.POST.get(f"remarks_{reg_no}", "")
+                for ss in class_students:
+                    reg_no = ss.student.reg_no
+                    if mode == 'batch':
+                        text = batch_text
+                    else:
+                        text = (request.POST.get(f"remarks_{reg_no}") or '').strip()
+                    if not text:
+                        continue
 
-                            from attendance.models import DailyAttendance
-                            from django.utils import timezone
+                    existing = Remark.objects.filter(
+                        school=selected_school,
+                        student=ss.student,
+                        remark_date=remark_date,
+                        category=category,
+                        subject=subject_obj,
+                        active=True,
+                    ).first()
+                    if existing:
+                        if existing.note != text or existing.severity != severity:
+                            old_note = existing.note
+                            existing.note = text
+                            existing.severity = severity
+                            existing.teacher = user
+                            existing.save(update_fields=['note', 'severity', 'teacher', 'updated_at'])
+                            RemarkEditLog.objects.create(
+                                remark=existing, changed_by=user,
+                                field='note', old_value=old_note, new_value=text,
+                            )
+                    else:
+                        Remark.objects.create(
+                            school=selected_school,
+                            session=current_session,
+                            student=ss.student,
+                            teacher=user,
+                            grade=selected_grade,
+                            section=selected_section,
+                            subject=subject_obj,
+                            category=category,
+                            note=text,
+                            severity=severity,
+                            remark_date=remark_date,
+                            visibility='private',
+                            status='open',
+                            active=True,
+                        )
+                    saved += 1
 
-                            existing = DailyAttendance.objects.filter(
-                                reg_no=ss.student,
-                                date=selected_date,
-                                session=current_session,
-                            ).first()
-
-                            if existing:
-                                existing.remarks = remarks
-                                existing.save(update_fields=['remarks'])
-                            else:
-                                DailyAttendance.objects.create(
-                                    reg_no=ss.student,
-                                    date=selected_date,
-                                    session=current_session,
-                                    remarks=remarks,
-                                    taken_by=user,
-                                    school=selected_school,
-                                )
-                            saved += 1
-
-                if saved > 0:
-                    message = f"Remarks for {saved} students saved successfully."
-                else:
-                    message = "Remarks saved successfully."
-
-                return render(request, "webview/teacher_concerns.html", {
-                    'is_admin': is_admin,
-                    'selected_school': selected_school,
-                    'selected_date': selected_date,
-                    'message': message,
-                    'token': token,
-                    'class_data': class_data,
-                })
+                message = f"Remarks saved for {saved} student(s)." if saved else "No remarks to save."
 
             elif action == "cancel":
                 return redirect(request.path)
+            else:
+                message = ""
+        else:
+            message = ""
 
-        # GET: render form
+        # GET (and after POST): render the selected class with prefilled remarks.
         context = {
             'is_admin': is_admin,
             'selected_school': selected_school,
-            'selected_date': selected_date,
+            'selected_grade': selected_grade,
+            'selected_section': selected_section,
+            'selected_class': selected_class,
+            'selected_date': selected_date_display,
+            'subjects': meta['subjects'],
+            'mode': mode,
+            'message': message,
             'token': token,
-            'class_data': class_data,
-            'message': "",
+            'rows': build_rows(build_existing_remarks()),
         }
         return render(request, "webview/teacher_concerns.html", context)
 
