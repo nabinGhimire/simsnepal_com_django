@@ -30,6 +30,10 @@
     .tpl-field {flex: 1 1 120px; min-width: 110px;}
     .tpl-field label {display: block; font-size: .7rem; font-weight: 600; color: #6c757d; margin-bottom: 3px; text-transform: capitalize;}
     .tpl-fill-actions {display: flex; gap: 6px; flex: 0 0 auto;}
+    .tpl-preview {background: #fff; border: 1px dashed #cfe0dd; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;}
+    .tpl-preview-label {font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #6c757d; margin-bottom: 5px;}
+    .tpl-preview-body {font-size: .9rem; line-height: 1.5; color: #2c3e50; white-space: pre-wrap; word-break: break-word;}
+    .tpl-preview-empty {display: inline-block; background: #eef4f3; color: #008877; border-radius: 6px; padding: 0 6px; font-weight: 600;}
     .save-bar {position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; display: flex; align-items: center; gap: 12px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.08);}
     .save-summary {flex: 1; font-size: .78rem; color: #6c757d; line-height: 1.3;}
     .save-summary strong {color: #2c3e50;}
@@ -166,6 +170,20 @@
         });
       }
 
+      function prettifyField(name) {
+        return String(name)
+          .replace(/[._-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
       function buildFillForm(row, select, template) {
         var fill = row.querySelector('.tpl-fill');
         fill.innerHTML = '';
@@ -174,21 +192,37 @@
           select.value = '';
           return;
         }
+
+        /* Live preview of the composed message. */
+        var preview = document.createElement('div');
+        preview.className = 'tpl-preview';
+        var previewLabel = document.createElement('div');
+        previewLabel.className = 'tpl-preview-label';
+        previewLabel.textContent = 'Preview of message';
+        var previewBody = document.createElement('div');
+        previewBody.className = 'tpl-preview-body';
+        preview.appendChild(previewLabel);
+        preview.appendChild(previewBody);
+        fill.appendChild(preview);
+
         var wrap = document.createElement('div');
         wrap.className = 'tpl-fields-form';
+        var fieldInputs = [];
         template.fields.forEach(function (field) {
+          var friendly = prettifyField(field);
           var group = document.createElement('div');
           group.className = 'tpl-field';
           var label = document.createElement('label');
-          label.textContent = field;
+          label.textContent = friendly;
           var input = document.createElement('input');
           input.type = 'text';
           input.className = 'form-control form-control-sm tpl-input';
           input.setAttribute('data-field', field);
-          input.placeholder = field;
+          input.placeholder = friendly;
           group.appendChild(label);
           group.appendChild(input);
           wrap.appendChild(group);
+          fieldInputs.push(input);
         });
         var actions = document.createElement('div');
         actions.className = 'tpl-fill-actions';
@@ -204,6 +238,29 @@
         actions.appendChild(cancelBtn);
         wrap.appendChild(actions);
         fill.appendChild(wrap);
+
+        function renderPreview() {
+          var values = {};
+          fieldInputs.forEach(function (input) {
+            values[input.getAttribute('data-field')] = input.value;
+          });
+          var parts = String(template.body).split(/\{\{\s*([\w.-]+)\s*\}\}/);
+          var html = '';
+          for (var i = 0; i < parts.length; i++) {
+            if (i % 2 === 0) {
+              html += escapeHtml(parts[i]);
+            } else if (values[parts[i]]) {
+              html += escapeHtml(values[parts[i]]);
+            } else {
+              html += '<span class="tpl-preview-empty">' + escapeHtml(prettifyField(parts[i])) + '</span>';
+            }
+          }
+          previewBody.innerHTML = html;
+        }
+        fieldInputs.forEach(function (input) {
+          input.addEventListener('input', renderPreview);
+        });
+        renderPreview();
 
         insertBtn.addEventListener('click', function () {
           var values = {};
