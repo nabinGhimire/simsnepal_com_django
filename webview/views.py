@@ -1678,7 +1678,30 @@ def teacher_concerns(request):
         if mode not in ('one_by_one', 'batch'):
             mode = 'one_by_one'
 
-        from concerns.models import Remark, RemarkEditLog
+        from concerns.models import Remark, RemarkEditLog, RemarkTemplate
+
+        # Predefined categories (must match Remark.CATEGORY_CHOICES).
+        predefined_categories = [c[0] for c in Remark.CATEGORY_CHOICES]
+
+        # Active remark templates for this school, grouped by category.
+        school_templates_qs = RemarkTemplate.objects.filter(
+            school=selected_school, active=True
+        ).order_by('category', 'sort_order', 'text')
+
+        # Custom categories are any template category not in the predefined set.
+        custom_categories = sorted({
+            t.category for t in school_templates_qs
+            if t.category not in predefined_categories
+        })
+        # Combined, ordered list of categories the teacher may pick from.
+        category_choices = predefined_categories + custom_categories
+        # Set of valid category values accepted on save (Fix B).
+        valid_categories_set = set(category_choices)
+
+        # Group templates by category for quick-lookup in the template.
+        templates_by_category = {}
+        for t in school_templates_qs:
+            templates_by_category.setdefault(t.category, []).append(t.text)
 
         def build_existing_remarks():
             """Latest active remark per student for this class/date (form prefill)."""
@@ -1712,7 +1735,6 @@ def teacher_concerns(request):
         if request.method == "POST":
             action = request.POST.get("action")
             if action == "save_remarks":
-                valid_categories = {c[0] for c in Remark.CATEGORY_CHOICES}
                 valid_severities = {s[0] for s in Remark.SEVERITY_CHOICES}
                 batch_category = request.POST.get('category') or 'homework'
                 batch_severity = request.POST.get('severity') or 'low'
@@ -1733,7 +1755,7 @@ def teacher_concerns(request):
                         row_severity = request.POST.get(f"severity_{reg_no}") or 'low'
                     if not text:
                         continue
-                    if row_category not in valid_categories:
+                    if row_category not in valid_categories_set:
                         row_category = 'homework'
                     if row_severity not in valid_severities:
                         row_severity = 'low'
@@ -1798,6 +1820,8 @@ def teacher_concerns(request):
             'message': message,
             'token': token,
             'rows': build_rows(build_existing_remarks()),
+            'category_choices': category_choices,
+            'templates_by_category': templates_by_category,
         }
         return render(request, "webview/teacher_concerns.html", context)
 
