@@ -73,3 +73,7 @@ exam/templates/gradesheet_*.html
 exam/views_fixed.py
 
 grihakarya/DESIGN_PROMPT.md
+
+# Local docs / drafts (not for commit)
+CAS_IMPLEMENTATION_PROPOSAL.md
+SERVER_COMMANDS.md
