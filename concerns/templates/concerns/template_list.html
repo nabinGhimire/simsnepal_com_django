@@ -94,11 +94,13 @@ catSelect.addEventListener('change', function() {
     catCustom.value = '';
   }
 });
-// On submit, replace category with custom value if needed
+// On submit, keep category as "__custom__" so the backend uses category_custom.
+// (Setting catSelect.value to a non-existent option is unreliable in some browsers.)
 document.querySelector('form[action="{% url "concerns:template_add" %}"]').addEventListener('submit', function(e) {
   if (catSelect.value === '__custom__') {
     if (!catCustom.value.trim()) { e.preventDefault(); catCustom.focus(); return; }
-    catSelect.value = catCustom.value.trim();
+    // Do NOT modify catSelect.value — leave it as __custom__; the backend
+    // reads category_custom and normalizes it.
   }
 });
 </script>

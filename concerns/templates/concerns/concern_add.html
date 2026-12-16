@@ -25,11 +25,9 @@
         <div style="flex:1;min-width:150px;">
           <label style="font-size:0.78rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:4px;">Category</label>
           <select name="category" class="att-input" style="width:100%;">
-            <option value="homework">Homework</option>
-            <option value="behavior">Behavior</option>
-            <option value="cleanliness">Cleanliness</option>
-            <option value="regularity">Regularity</option>
-            <option value="other">Other</option>
+            {% for cat in category_choices %}
+            <option value="{{ cat }}">{{ cat|title }}</option>
+            {% endfor %}
           </select>
         </div>
         <div style="flex:1;min-width:150px;">

@@ -25,6 +25,17 @@ from .models import (
 )
 
 
+def _get_category_choices(school):
+    """Return the predefined categories plus any custom categories defined in the
+    school's active RemarkTemplate rows. Used to render dynamic category dropdowns
+    and to validate submitted category values server-side."""
+    predefined = [c[0] for c in Remark.CATEGORY_CHOICES]
+    custom_cats = set(
+        RemarkTemplate.objects.filter(school=school, active=True).values_list('category', flat=True)
+    ) - set(predefined)
+    return predefined + sorted(custom_cats)
+
+
 def _get_school(user):
     """Return the BranchUser + school for the current user, or None."""
     try:
@@ -208,6 +219,7 @@ def remark_list(request):
         'date_from': date_from or '',
         'date_to': date_to or '',
         'query_string': query_string,
+        'category_choices': _get_category_choices(school),
     }
     return render(request, 'concerns/remark_list.html', context)
 
@@ -299,6 +311,7 @@ def remark_add(request):
         'school': school, 'grades': grades,
         'templates': templates,
         'today_bs': str(nepali_datetime.date.today()),
+        'category_choices': _get_category_choices(school),
     }
     return render(request, 'concerns/remark_add.html', context)
 
@@ -579,6 +592,7 @@ def concern_list(request):
         'date_from': date_from or '', 'date_to': date_to or '',
         'search_q': search or '',
         'query_string': query_string,
+        'category_choices': _get_category_choices(bu.school),
     }
     return render(request, 'concerns/concern_list.html', context)
 
@@ -699,7 +713,10 @@ def concern_add(request):
     grades = SchoolGrade.objects.filter(school=school, active=True).order_by('grade_weight')
     students = Student.objects.filter(school=school, status=True).values('reg_no', 'name').order_by('name')[:500]
 
-    context = {'school': school, 'grades': grades, 'students': list(students)}
+    context = {
+        'school': school, 'grades': grades, 'students': list(students),
+        'category_choices': _get_category_choices(school),
+    }
     return render(request, 'concerns/concern_add.html', context)
 
 
@@ -745,6 +762,7 @@ def student_concerns(request, regno):
         'selected_status': request.GET.get('status', ''),
         'selected_category': request.GET.get('category', ''),
         'is_admin': bu.admin_status,
+        'category_choices': _get_category_choices(school),
     }
     return render(request, 'concerns/student_concerns.html', context)
 
@@ -780,9 +798,11 @@ def template_add(request):
         return HttpResponse('Admin only.', status=403)
     if request.method == 'POST':
         category = request.POST.get('category', 'homework')
-        # Handle custom category from the text input
+        # The form may send the raw typed category name directly (catSelect.value
+        # is replaced by the JS) or with category set to __custom__. In both cases
+        # category_custom carries the school-specific category name.
         category_custom = request.POST.get('category_custom', '').strip()
-        if category == '__custom__' and category_custom:
+        if category_custom:
             category = category_custom.lower().replace(' ', '_')
         text = (request.POST.get('text') or '').strip()
         sort_order = int(request.POST.get('sort_order', 0))

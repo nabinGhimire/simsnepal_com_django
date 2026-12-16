@@ -47,11 +47,9 @@
         <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Category</label>
         <select name="category" class="att-input">
           <option value="">All</option>
-          <option value="homework"    {% if selected_category == 'homework' %}selected{% endif %}>Homework</option>
-          <option value="behavior"    {% if selected_category == 'behavior' %}selected{% endif %}>Behavior</option>
-          <option value="cleanliness" {% if selected_category == 'cleanliness' %}selected{% endif %}>Cleanliness</option>
-          <option value="regularity"  {% if selected_category == 'regularity' %}selected{% endif %}>Regularity</option>
-          <option value="other"       {% if selected_category == 'other' %}selected{% endif %}>Other</option>
+          {% for cat in category_choices %}
+          <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat|title }}</option>
+          {% endfor %}
         </select>
       </div>
       <div>
