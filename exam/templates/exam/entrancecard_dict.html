@@ -105,7 +105,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3 d-print-none" style="display: none !important; @media screen { display: flex !important; margin: 15px 20px; }">
   <a href="/panel/print/studentdetail/" class="btn btn-link" style="font-family: sans-serif; font-weight: bold; text-decoration: none; color: #008877;">Back to Student Details</a>
 </div>
-{% if count > 1 %}
+{% if std_reg %}
 {% for data,student in std_reg.items %}
 <div class="cardcontainer">
 	<div class="card-header">
@@ -159,13 +159,10 @@
 
 
 {% endfor %}
-{% else%}
-    {% for item in items %}
-
+{% else %}
     <div class="cardcontainer">
         <div class="card-header">
             <div class="slogo">
-<!--                <img src="https://grihakarya.hamro.com/samataeast/images/logo1.jpg" style="width:50px;">-->
                 <img src="{{ logo }}" style="width:50px;">
             </div>
             <div class="headerDetails">
@@ -174,8 +171,7 @@
                 <div class="admitcard ">EXAM ENTRANCE CARD</div>
             </div>
         </div>
-        <!-- <div class="terminal">{{ this_term.name|upper }} - {{ year }}</div> -->
-        <div class="terminal">{{ term_exam.term_name|upper}} - 2080</div> 
+        <div class="terminal">{{ term_exam.term_name|upper}} - {{ year }}</div>
         <div class="studentInfo">
             <table class="studentDetails">
                 <tbody>
@@ -205,13 +201,7 @@
                 </tr>
             </tbody></table>
           </div>
-    
     </div>
-
-
-
-    {% endfor %}
-
 {% endif %}
 
 </body>

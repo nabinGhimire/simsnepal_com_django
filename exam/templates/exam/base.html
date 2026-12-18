@@ -575,6 +575,10 @@
               <a class="dropdown-item {% if is_exam_print == 'ledger_preview' %}active{% endif %}" href="{% url 'exam:print_ledger_preview' %}">
                 Ledger Preview
               </a>
+              <div class="dropdown-divider"></div>
+              <a class="dropdown-item {% if is_exam_print == 'entrance_card' %}active{% endif %}" href="{% url 'exam:print_entrance_card' %}">
+                Entrance Card
+              </a>
             </div>
           </li>
 

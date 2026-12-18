@@ -12,7 +12,7 @@ from django.http import HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 
 # Re-use panel helpers — they are lightweight and don't render anything
-from panel.views import get_branch_info, get_current_session
+from panel.views import get_branch_info, get_current_session, render_to_pdf
 
 # Import shared exam functions
 from exam.func import (
@@ -2686,9 +2686,28 @@ def print_ledger_now(request):
 
 # ── Entrance Card (exam app replica of panel/print/entrancecard/) ───────────
 
+def _entrance_card_pdf_response(template_name, context, school, kind):
+    """Render an entrance card template to a downloadable PDF, or None on failure."""
+    from datetime import datetime
+    pdf = render_to_pdf(template_name, context)
+    if pdf:
+        filename = f'EntranceCard_{kind}_{school.name}_{datetime.now().strftime("%Y%m%d%H%M%S")}.pdf'
+        response = HttpResponse(pdf, content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        return response
+    return None
+
+
 @login_required
 def print_entrance_card(request):
-    """Entrance Card form — GET shows selection, POST generates cards."""
+    """Entrance Card form — GET shows selection, POST generates cards.
+
+    Types: 'detail' (basic info), 'blank', 'image' (with student photo).
+    Add ?export=pdf to download a server-rendered PDF instead of printing.
+    """
+    from sms.models import SchoolGrade, StudentSession
+    from exam.models import SchoolTerm
+
     branchuser, error = get_branch_info(request.user)
     if error:
         return HttpResponse(error)
@@ -2701,6 +2720,7 @@ def print_entrance_card(request):
 
     grades = SchoolGrade.objects.filter(school=school, session=current_session)
     exam_types = SchoolTerm.objects.filter(school=school, year=current_session)
+    export_pdf = request.GET.get('export') == 'pdf' or request.POST.get('export') == 'pdf'
 
     if request.method == 'POST' or request.GET.get('term'):
         term = request.GET.get('term') or request.POST.get('term')
@@ -2727,34 +2747,44 @@ def print_entrance_card(request):
 
         term_exam = SchoolTerm.objects.get(id=term)
 
+        template_name = pdf_kind = None
         if whattype == 'detail':
-            ctx = _nav_context(request)
-            ctx.update({
+            template_name, pdf_kind = 'exam/entrancecard_dict.html', 'Detail'
+            ctx = {
                 'school': school, 'students': {}, 'count': count, 'term_exam': term_exam,
                 'year': current_session.year, 'logo': logo, 'width': width,
                 'blankcount': '12345678', 'std_reg': std_reg, 'whattype': whattype,
-            })
-            return render(request, 'exam/entrancecard_dict.html', ctx)
+            }
         elif whattype == 'blank':
-            ctx = _nav_context(request)
-            ctx.update({
+            template_name, pdf_kind = 'exam/entrancecardblank.html', 'Blank'
+            ctx = {
                 'school': school, 'term_exam': term_exam, 'year': current_session.year,
                 'logo': logo, 'width': width, 'blankcount': '12345678',
                 'std_reg': std_reg, 'whattype': whattype,
-            })
-            return render(request, 'exam/entrancecardblank.html', ctx)
+            }
         elif whattype == 'image':
-            ctx = _nav_context(request)
-            ctx.update({
+            template_name, pdf_kind = 'exam/entrancecard_dict_with_image.html', 'Image'
+            ctx = {
                 'school': school, 'students': {}, 'count': count, 'term_exam': term_exam,
                 'year': current_session.year, 'logo': logo, 'width': width,
                 'blankcount': '12345678', 'std_reg': std_reg, 'whattype': whattype,
-            })
-            return render(request, 'exam/entrancecard_dict.html', ctx)
+            }
+
+        if template_name:
+            if export_pdf:
+                pdf_response = _entrance_card_pdf_response(template_name, ctx, school, pdf_kind)
+                if pdf_response:
+                    return pdf_response
+                messages.error(request, "PDF generation failed. Please try the regular print view instead.")
+                return redirect('exam:print_entrance_card')
+            ctx.update(_nav_context(request))
+            ctx['is_exam_print'] = 'entrance_card'
+            return render(request, template_name, ctx)
 
     ctx = _nav_context(request)
     ctx.update({
         'grades': grades, 'school': school, 'exam_types': exam_types,
+        'year': current_session.year, 'is_exam_print': 'entrance_card',
     })
     return render(request, 'exam/entrancecardbase.html', ctx)
 
