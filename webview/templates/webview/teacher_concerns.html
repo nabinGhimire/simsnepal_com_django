@@ -72,6 +72,7 @@
     {% if mode == 'one_by_one' %}
     <!-- One-by-One: per-student remarks with individual category & severity -->
     <form method="POST" action="">
+      {% csrf_token %}
       <input type="hidden" name="token" value="{{ token }}">
       <input type="hidden" name="school_id" value="{{ selected_school.id }}">
       <input type="hidden" name="grade_id" value="{{ selected_grade.id }}">
@@ -79,10 +80,17 @@
       <input type="hidden" name="date" value="{{ selected_date }}">
       <input type="hidden" name="mode" value="one_by_one">
 
+      <div class="filter-card">
+        <label><i class="ti ti-search me-1"></i>Find student</label>
+        <input type="text" id="studentFilter" class="form-control form-control-sm" placeholder="Search by name or roll no..." autocomplete="off">
+        <div id="studentFilterEmpty" class="chips-empty" style="display:none;">No matching students.</div>
+      </div>
+
       <div class="alert alert-info py-2 mb-3" style="border-radius: 10px; font-size: .8rem;">
         <i class="ti ti-info-circle me-1"></i>Only students with a filled-in <strong>Remarks</strong> text will be saved. Leave the textarea blank to skip a student — the category and severity dropdowns alone do not create a remark.
       </div>
 
+      <div id="studentList">
       {% for row in rows %}
       <div class="student-card">
         <div class="student-card-head">
@@ -120,6 +128,7 @@
       {% empty %}
       <div class="class-card text-center py-4 text-secondary">No students</div>
       {% endfor %}
+      </div>
 
       <div class="save-bar">
         <button type="submit" name="action" value="save_remarks" class="btn btn-teal w-100 py-2" style="border-radius: 10px;"><i class="ti ti-device-floppy me-2"></i> Save Remarks</button>
@@ -129,6 +138,7 @@
     {% else %}
     <!-- Batch: one remark for the whole class -->
     <form method="POST" action="">
+      {% csrf_token %}
       <input type="hidden" name="token" value="{{ token }}">
       <input type="hidden" name="school_id" value="{{ selected_school.id }}">
       <input type="hidden" name="grade_id" value="{{ selected_grade.id }}">
@@ -214,6 +224,23 @@
         }
       });
     });
+
+    // Filter student cards by name or roll number (one-by-one mode).
+    var studentFilter = document.getElementById('studentFilter');
+    var studentList = document.getElementById('studentList');
+    if (studentFilter && studentList) {
+      studentFilter.addEventListener('input', function () {
+        var q = this.value.trim().toLowerCase();
+        var visible = 0;
+        studentList.querySelectorAll('.student-card').forEach(function (card) {
+          var show = !q || card.textContent.toLowerCase().indexOf(q) !== -1;
+          card.style.display = show ? '' : 'none';
+          if (show) visible++;
+        });
+        var empty = document.getElementById('studentFilterEmpty');
+        if (empty) empty.style.display = visible ? 'none' : '';
+      });
+    }
   </script>
 </body>
 </html>

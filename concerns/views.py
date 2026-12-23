@@ -32,6 +32,7 @@ DEFAULT_CONCERN_CATEGORIES = [
     ('behavior', 'Behavior'),
     ('cleanliness', 'Cleanliness'),
     ('regularity', 'Regularity'),
+    ('appreciation', 'Appreciation'),
     ('other', 'Other'),
 ]
 
@@ -756,10 +757,17 @@ def concern_add(request):
         return redirect('concerns:concern_detail', pk=concern.pk)
 
     grades = SchoolGrade.objects.filter(school=school, active=True).order_by('grade_weight')
-    students = Student.objects.filter(school=school, status=True).values('reg_no', 'name').order_by('name')[:500]
+    # Only students enrolled in the current session, mirroring the Add Remark page.
+    session_students = (
+        StudentSession.objects.filter(
+            session=session, status=True,
+            student__school=school, student__status=True,
+        ).select_related('student').order_by('student__name')[:500]
+    )
+    students = [{'reg_no': ss.student.reg_no, 'name': ss.student.name} for ss in session_students]
 
     context = {
-        'school': school, 'grades': grades, 'students': list(students),
+        'school': school, 'grades': grades, 'students': students,
         'category_choices': _get_category_choices(school),
     }
     return render(request, 'concerns/concern_add.html', context)
