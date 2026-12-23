@@ -8,27 +8,50 @@
     <a href="{% url 'concerns:dashboard' %}" class="att-btn"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
   </div>
 
-  <!-- Add template form -->
+  <!-- ── Categories ─────────────────────────────────────────────── -->
+  <div class="att-card" style="margin-bottom:1.5rem;">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div style="font-size:0.9rem;font-weight:700;color:var(--att-text-dark);">Categories</div>
+      <form method="POST" action="{% url 'concerns:category_add' %}" style="display:flex;gap:8px;align-items:center;">
+        {% csrf_token %}
+        <input type="text" name="name" class="att-input" placeholder="New category name" required style="width:200px;">
+        <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-plus"></i> Add Category</button>
+      </form>
+    </div>
+    <div style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;">
+      {% for g in category_groups %}
+      <div style="display:inline-flex;align-items:center;gap:8px;border:1px solid var(--att-border);border-radius:20px;padding:3px 6px 3px 14px;{% if not g.category.active %}opacity:0.5;{% endif %}">
+        <span style="font-size:0.82rem;font-weight:600;color:var(--att-text-dark);">{{ g.category.name }}</span>
+        <span class="stat-pill" style="padding:1px 8px;">{{ g.templates|length }}</span>
+        <form method="POST" action="{% url 'concerns:category_toggle' g.category.pk %}">
+          {% csrf_token %}
+          {% if g.category.active %}
+          <button type="submit" class="att-btn att-btn-ghost" style="padding:2px 6px;border:none;" title="Disable category">
+            <i class="fa-solid fa-toggle-on" style="color:var(--att-success);font-size:1.05rem;"></i>
+          </button>
+          {% else %}
+          <button type="submit" class="att-btn att-btn-ghost" style="padding:2px 6px;border:none;" title="Enable category">
+            <i class="fa-solid fa-toggle-off" style="color:var(--att-text-muted);font-size:1.05rem;"></i>
+          </button>
+          {% endif %}
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ── Add template ───────────────────────────────────────────── -->
   <div class="att-card" style="padding:16px 20px;margin-bottom:1.5rem;">
-    <div style="font-size:0.8rem;font-weight:700;color:var(--att-text-dark);margin-bottom:10px;">Add New Template</div>
+    <div style="font-size:0.9rem;font-weight:700;color:var(--att-text-dark);margin-bottom:12px;">Add New Template</div>
     <form method="POST" action="{% url 'concerns:template_add' %}" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
       {% csrf_token %}
       <div>
         <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Category</label>
-        <div style="display:flex;gap:4px;align-items:center;">
-          <select name="category" class="att-input" id="catSelect">
-            <option value="homework">Homework</option>
-            <option value="behavior">Behavior</option>
-            <option value="cleanliness">Cleanliness</option>
-            <option value="regularity">Regularity</option>
-            <option value="other">Other</option>
-            {% for cat in custom_categories %}
-            <option value="{{ cat }}">{{ cat|title }}</option>
-            {% endfor %}
-            <option value="__custom__">+ New category...</option>
-          </select>
-          <input type="text" name="category_custom" class="att-input" id="catCustom" placeholder="Type category name" style="display:none;width:140px;">
-        </div>
+        <select name="category" class="att-input" required>
+          {% for c in categories %}
+            {% if c.active %}<option value="{{ c.slug }}">{{ c.name }}</option>{% endif %}
+          {% endfor %}
+        </select>
       </div>
       <div style="flex:1;min-width:200px;">
         <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Text</label>
@@ -36,36 +59,59 @@
       </div>
       <div>
         <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Order</label>
-        <input type="number" name="sort_order" class="att-input" value="0" style="width:60px;">
+        <input type="number" name="sort_order" class="att-input" value="0" style="width:70px;">
       </div>
       <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-plus"></i> Add</button>
     </form>
   </div>
 
-  <!-- Templates grouped by category -->
-  {% if templates %}
+  <!-- ── Templates grouped by category ──────────────────────────── -->
+  {% if templates_exist %}
   <div style="display:flex;flex-direction:column;gap:1.25rem;">
-    {% regroup templates by category as cat_list %}
-    {% for cat_group in cat_list %}
+    {% for g in category_groups %}
+    {% if g.templates %}
     <div class="att-card" style="overflow:hidden;">
-      <div style="padding:10px 16px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;">
-        <span style="font-size:0.85rem;font-weight:700;color:var(--att-text-dark);text-transform:capitalize;">{{ cat_group.grouper }}</span>
-        <span class="stat-pill">{{ cat_group.list|length }} template{{ cat_group.list|length|pluralize }}</span>
+      <div style="padding:10px 16px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;color:var(--att-text-dark);">
+          {{ g.category.name }}
+          {% if not g.category.active %}
+          <span class="att-badge" style="background:var(--att-danger);color:#fff;">Disabled</span>
+          {% endif %}
+        </span>
+        <span class="stat-pill">{{ g.templates|length }} template{{ g.templates|length|pluralize }}</span>
       </div>
       <table class="att-table">
-        <thead><tr><th>Text</th><th>Order</th><th>Active</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Text</th><th>Order</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
         <tbody>
-          {% for t in cat_group.list %}
+          {% for t in g.templates %}
           <tr>
             <td>{{ t.text }}</td>
             <td>{{ t.sort_order }}</td>
-            <td>{% if t.active %}<i class="fa-solid fa-check" style="color:var(--att-success);"></i>{% else %}<i class="fa-solid fa-xmark" style="color:var(--att-danger);"></i>{% endif %}</td>
             <td>
-              <form method="POST" action="{% url 'concerns:template_delete' t.pk %}" style="display:inline;">
+              {% if t.active %}
+              <span class="att-badge" style="background:var(--att-success);color:#fff;">Active</span>
+              {% else %}
+              <span class="att-badge" style="background:var(--att-border);color:var(--att-text-muted);">Disabled</span>
+              {% endif %}
+            </td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button type="button" class="att-btn" style="padding:3px 9px;font-size:0.72rem;"
+                      data-edit-url="{% url 'concerns:template_edit' t.pk %}"
+                      data-category="{{ t.category }}" data-text="{{ t.text }}" data-order="{{ t.sort_order }}"
+                      onclick="openEditTemplate(this);">
+                <i class="fa-solid fa-pen"></i> Edit
+              </button>
+              <form method="POST" action="{% url 'concerns:template_toggle' t.pk %}" style="display:inline;">
                 {% csrf_token %}
-                <button type="submit" class="att-btn att-btn-danger" style="padding:3px 7px;font-size:0.72rem;" onclick="return confirm('Deactivate this template?')">
-                  <i class="fa-solid fa-trash"></i>
+                {% if t.active %}
+                <button type="submit" class="att-btn" style="padding:3px 9px;font-size:0.72rem;" title="Disable template">
+                  <i class="fa-solid fa-toggle-on" style="color:var(--att-success);"></i> Disable
                 </button>
+                {% else %}
+                <button type="submit" class="att-btn" style="padding:3px 9px;font-size:0.72rem;" title="Enable template">
+                  <i class="fa-solid fa-toggle-off" style="color:var(--att-text-muted);"></i> Enable
+                </button>
+                {% endif %}
               </form>
             </td>
           </tr>
@@ -73,6 +119,7 @@
         </tbody>
       </table>
     </div>
+    {% endif %}
     {% endfor %}
   </div>
   {% else %}
@@ -82,26 +129,52 @@
   {% endif %}
 </div>
 
+<!-- ── Edit template modal ──────────────────────────────────────── -->
+<div class="modal modal-blur fade" id="editTemplateModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" id="editTemplateForm" action="">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Template</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div style="margin-bottom:12px;">
+            <label style="font-size:0.72rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Category</label>
+            <select name="category" id="editCategory" class="att-input" style="width:100%;" required>
+              {% for c in categories %}
+              <option value="{{ c.slug }}">{{ c.name }}{% if not c.active %} (disabled){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div style="margin-bottom:12px;">
+            <label style="font-size:0.72rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Text</label>
+            <input type="text" name="text" id="editText" class="att-input" style="width:100%;" required>
+          </div>
+          <div>
+            <label style="font-size:0.72rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Order</label>
+            <input type="number" name="sort_order" id="editOrder" class="att-input" style="width:100%;" value="0">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="att-btn" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-check"></i> Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <script>
-const catSelect = document.getElementById('catSelect');
-const catCustom = document.getElementById('catCustom');
-catSelect.addEventListener('change', function() {
-  if (this.value === '__custom__') {
-    catCustom.style.display = 'block';
-    catCustom.focus();
-  } else {
-    catCustom.style.display = 'none';
-    catCustom.value = '';
-  }
-});
-// On submit, keep category as "__custom__" so the backend uses category_custom.
-// (Setting catSelect.value to a non-existent option is unreliable in some browsers.)
-document.querySelector('form[action="{% url "concerns:template_add" %}"]').addEventListener('submit', function(e) {
-  if (catSelect.value === '__custom__') {
-    if (!catCustom.value.trim()) { e.preventDefault(); catCustom.focus(); return; }
-    // Do NOT modify catSelect.value — leave it as __custom__; the backend
-    // reads category_custom and normalizes it.
-  }
-});
+function openEditTemplate(btn) {
+  var form = document.getElementById('editTemplateForm');
+  form.action = btn.dataset.editUrl;
+  document.getElementById('editCategory').value = btn.dataset.category;
+  document.getElementById('editText').value = btn.dataset.text;
+  document.getElementById('editOrder').value = btn.dataset.order;
+  var modalEl = document.getElementById('editTemplateModal');
+  (window.bootstrap ? bootstrap.Modal : tabler.Modal).getOrCreateInstance(modalEl).show();
+}
 </script>
 {% endblock %}

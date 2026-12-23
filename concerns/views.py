@@ -21,19 +21,64 @@ from .models import (
     RemarkEditLog,
     Concern,
     CommunicationLog,
+    ConcernCategory,
     RemarkTemplate,
 )
 
 
+# Default categories seeded for every school so the pickers are never empty.
+DEFAULT_CONCERN_CATEGORIES = [
+    ('homework', 'Homework'),
+    ('behavior', 'Behavior'),
+    ('cleanliness', 'Cleanliness'),
+    ('regularity', 'Regularity'),
+    ('other', 'Other'),
+]
+
+
+def _ensure_default_categories(school):
+    """Create any missing built-in categories for a school (idempotent).
+
+    Disabled categories are NOT recreated — only completely absent slugs are seeded,
+    so an admin's enable/disable choice is preserved.
+    """
+    existing = set(ConcernCategory.objects.filter(school=school).values_list('slug', flat=True))
+    to_create = [
+        ConcernCategory(school=school, name=name, slug=slug, sort_order=i)
+        for i, (slug, name) in enumerate(DEFAULT_CONCERN_CATEGORIES)
+        if slug not in existing
+    ]
+    if to_create:
+        ConcernCategory.objects.bulk_create(to_create, ignore_conflicts=True)
+
+
+def _ensure_categories(school):
+    """Seed defaults and register any template category slugs that lack a row.
+
+    Keeps the management screen complete even if templates were created before
+    ConcernCategory existed (legacy data).
+    """
+    _ensure_default_categories(school)
+    known = set(ConcernCategory.objects.filter(school=school).values_list('slug', flat=True))
+    used = set(RemarkTemplate.objects.filter(school=school).values_list('category', flat=True))
+    missing = used - known
+    if missing:
+        ConcernCategory.objects.bulk_create([
+            ConcernCategory(school=school, name=slug.replace('_', ' ').title(), slug=slug, sort_order=100)
+            for slug in sorted(missing)
+        ], ignore_conflicts=True)
+
+
 def _get_category_choices(school):
-    """Return the predefined categories plus any custom categories defined in the
-    school's active RemarkTemplate rows. Used to render dynamic category dropdowns
+    """Return the school's active category slugs, used to render dynamic dropdowns
     and to validate submitted category values server-side."""
-    predefined = [c[0] for c in Remark.CATEGORY_CHOICES]
-    custom_cats = set(
-        RemarkTemplate.objects.filter(school=school, active=True).values_list('category', flat=True)
-    ) - set(predefined)
-    return predefined + sorted(custom_cats)
+    _ensure_default_categories(school)
+    return list(
+        ConcernCategory.objects
+        .filter(school=school, active=True)
+        .order_by('sort_order', 'name')
+        .values_list('slug', flat=True)
+    )
 
 
 def _get_school(user):
@@ -767,28 +812,77 @@ def student_concerns(request, regno):
     return render(request, 'concerns/student_concerns.html', context)
 
 
-# ── Templates management ─────────────────────────────────────────────────
+# ── Templates & categories management ────────────────────────────────────
 
 @login_required
 def template_list(request):
     bu = _get_school(request.user)
     if not bu or not bu.admin_status:
         return HttpResponse('Admin only. <a href="/">Home</a>')
-    templates = RemarkTemplate.objects.filter(school=bu.school).order_by('category', 'sort_order')
 
-    # Collect custom categories (those not in the predefined list)
-    predefined = {'homework', 'behavior', 'cleanliness', 'regularity', 'other'}
-    used_categories = set(
-        templates.values_list('category', flat=True).distinct()
+    _ensure_categories(bu.school)
+
+    categories = list(
+        ConcernCategory.objects.filter(school=bu.school).order_by('sort_order', 'name')
     )
-    custom_categories = sorted(used_categories - predefined)
+    templates = RemarkTemplate.objects.filter(school=bu.school).order_by('sort_order', 'text')
+
+    grouped = {}
+    for t in templates:
+        grouped.setdefault(t.category, []).append(t)
+
+    category_groups = [
+        {'category': c, 'templates': grouped.get(c.slug, [])}
+        for c in categories
+    ]
 
     context = {
-        'templates': templates,
+        'category_groups': category_groups,
+        'categories': categories,
+        'templates_exist': bool(grouped),
         'school': bu.school,
-        'custom_categories': custom_categories,
     }
     return render(request, 'concerns/template_list.html', context)
+
+
+@login_required
+def category_add(request):
+    bu = _get_school(request.user)
+    if not bu or not bu.admin_status:
+        return HttpResponse('Admin only.', status=403)
+    if request.method == 'POST':
+        name = (request.POST.get('name') or '').strip()
+        if not name:
+            messages.error(request, 'Category name is required.')
+            return redirect('concerns:template_list')
+        slug = ConcernCategory.make_slug(name)
+        # Slugs are stored on Remark.category / RemarkTemplate.category (max_length=20).
+        if len(slug) > 20:
+            messages.error(request, 'Category name is too long — keep it within 20 characters.')
+            return redirect('concerns:template_list')
+        _, created = ConcernCategory.objects.get_or_create(
+            school=bu.school, slug=slug,
+            defaults={'name': name, 'sort_order': 100, 'active': True},
+        )
+        if created:
+            messages.success(request, f'Category "{name}" added.')
+        else:
+            messages.error(request, f'Category "{name}" already exists.')
+    return redirect('concerns:template_list')
+
+
+@login_required
+@require_POST
+def category_toggle(request, pk):
+    bu = _get_school(request.user)
+    if not bu or not bu.admin_status:
+        return HttpResponse('Not allowed.', status=403)
+    category = get_object_or_404(ConcernCategory, pk=pk, school=bu.school)
+    category.active = not category.active
+    category.save(update_fields=['active'])
+    state = 'enabled' if category.active else 'disabled'
+    messages.success(request, f'Category "{category.name}" {state}.')
+    return redirect('concerns:template_list')
 
 
 @login_required
@@ -797,33 +891,61 @@ def template_add(request):
     if not bu or not bu.admin_status:
         return HttpResponse('Admin only.', status=403)
     if request.method == 'POST':
-        category = request.POST.get('category', 'homework')
-        # The form may send the raw typed category name directly (catSelect.value
-        # is replaced by the JS) or with category set to __custom__. In both cases
-        # category_custom carries the school-specific category name.
-        category_custom = request.POST.get('category_custom', '').strip()
-        if category_custom:
-            category = category_custom.lower().replace(' ', '_')
+        category = (request.POST.get('category') or '').strip()
         text = (request.POST.get('text') or '').strip()
-        sort_order = int(request.POST.get('sort_order', 0))
-        if text and category:
-            RemarkTemplate.objects.get_or_create(
+        try:
+            sort_order = int(request.POST.get('sort_order') or 0)
+        except (TypeError, ValueError):
+            sort_order = 0
+        valid = set(_get_category_choices(bu.school))
+        if text and category in valid:
+            _, created = RemarkTemplate.objects.get_or_create(
                 school=bu.school, category=category, text=text,
-                defaults={'sort_order': sort_order, 'active': True}
+                defaults={'sort_order': sort_order, 'active': True},
             )
-            messages.success(request, f'Template added under {category}.')
-        return redirect('concerns:template_list')
+            if created:
+                messages.success(request, 'Template added.')
+            else:
+                messages.error(request, 'That template already exists.')
+        else:
+            messages.error(request, 'Please choose a category and enter template text.')
+    return redirect('concerns:template_list')
+
+
+@login_required
+def template_edit(request, pk):
+    bu = _get_school(request.user)
+    if not bu or not bu.admin_status:
+        return HttpResponse('Not allowed.', status=403)
+    template = get_object_or_404(RemarkTemplate, pk=pk, school=bu.school)
+    if request.method == 'POST':
+        category = (request.POST.get('category') or '').strip()
+        text = (request.POST.get('text') or '').strip()
+        try:
+            sort_order = int(request.POST.get('sort_order') or 0)
+        except (TypeError, ValueError):
+            sort_order = 0
+        valid = set(ConcernCategory.objects.filter(school=bu.school).values_list('slug', flat=True))
+        if text and category in valid:
+            template.category = category
+            template.text = text
+            template.sort_order = sort_order
+            template.save(update_fields=['category', 'text', 'sort_order'])
+            messages.success(request, 'Template updated.')
+        else:
+            messages.error(request, 'Please choose a category and enter template text.')
     return redirect('concerns:template_list')
 
 
 @login_required
 @require_POST
-def template_delete(request, pk):
+def template_toggle(request, pk):
     bu = _get_school(request.user)
     if not bu or not bu.admin_status:
         return HttpResponse('Not allowed.', status=403)
     template = get_object_or_404(RemarkTemplate, pk=pk, school=bu.school)
-    template.active = False
+    template.active = not template.active
     template.save(update_fields=['active'])
-    messages.success(request, f'Template "{template.text}" deactivated.')
+    state = 'enabled' if template.active else 'disabled'
+    messages.success(request, f'Template "{template.text}" {state}.')
     return redirect('concerns:template_list')

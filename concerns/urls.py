@@ -28,8 +28,11 @@ urlpatterns = [
     # Per-student view
     path('student/<str:regno>/', views.student_concerns, name='student_concerns'),
 
-    # Templates management
+    # Templates & categories management
     path('templates/', views.template_list, name='template_list'),
+    path('templates/categories/add/', views.category_add, name='category_add'),
+    path('templates/categories/<int:pk>/toggle/', views.category_toggle, name='category_toggle'),
     path('templates/add/', views.template_add, name='template_add'),
-    path('templates/<int:pk>/delete/', views.template_delete, name='template_delete'),
+    path('templates/<int:pk>/edit/', views.template_edit, name='template_edit'),
+    path('templates/<int:pk>/toggle/', views.template_toggle, name='template_toggle'),
 ]

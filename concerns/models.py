@@ -200,6 +200,34 @@ class RemarkTemplate(models.Model):
         return f"{self.category}: {self.text}"
 
 
+class ConcernCategory(models.Model):
+    """Admin-managed, school-scoped category for remarks, concerns and their templates.
+
+    Categories used to be derived from ``RemarkTemplate.category`` slugs, which left no
+    place to store enable/disable state or a friendly display name. Making them
+    first-class lets each school manage its own list (unique per school via ``slug``).
+    """
+    school     = models.ForeignKey(SchoolBranch, on_delete=models.CASCADE, related_name='concern_categories')
+    name       = models.CharField(max_length=60, help_text="Friendly display name, e.g. 'Homework'")
+    slug       = models.CharField(max_length=60, help_text="Stable key stored on Remark/Concern/RemarkTemplate.category")
+    sort_order = models.IntegerField(default=0)
+    active     = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'name']
+        unique_together = (('school', 'slug'),)
+        verbose_name_plural = 'concern categories'
+
+    def __str__(self):
+        return self.name
+
+    @staticmethod
+    def make_slug(name):
+        """Normalise a display name into the stable slug stored on remarks/templates."""
+        return name.strip().lower().replace(' ', '_')
+
+
 class GuardianToken(models.Model):
     """Per-student token for parent-facing webview URLs. Rotatable.
 
