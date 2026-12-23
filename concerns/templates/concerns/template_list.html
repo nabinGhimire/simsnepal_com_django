@@ -1,16 +1,16 @@
 {% extends 'concerns/base.html' %}
 
 {% block concerns_content %}
-<div style="padding:1.25rem;">
+<div style="padding:0.5rem 0;">
 
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:10px;">
-    <h2 style="font-size:1.4rem;font-weight:700;color:var(--att-text-dark);margin:0;">Remark Templates</h2>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem;flex-wrap:wrap;gap:8px;">
+    <h2 style="font-size:1.25rem;font-weight:700;color:var(--att-text-dark);margin:0;">Remark Templates</h2>
     <a href="{% url 'concerns:dashboard' %}" class="att-btn"><i class="fa-solid fa-arrow-left"></i> Dashboard</a>
   </div>
 
   <!-- ── Categories ─────────────────────────────────────────────── -->
-  <div class="att-card" style="margin-bottom:1.5rem;">
-    <div style="padding:12px 16px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+  <div class="att-card" style="margin-bottom:0.75rem;">
+    <div style="padding:9px 14px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <div style="font-size:0.9rem;font-weight:700;color:var(--att-text-dark);">Categories</div>
       <form method="POST" action="{% url 'concerns:category_add' %}" style="display:flex;gap:8px;align-items:center;">
         {% csrf_token %}
@@ -18,7 +18,7 @@
         <button type="submit" class="att-btn att-btn-primary"><i class="fa-solid fa-plus"></i> Add Category</button>
       </form>
     </div>
-    <div style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;">
+    <div style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;">
       {% for g in category_groups %}
       <div style="display:inline-flex;align-items:center;gap:8px;border:1px solid var(--att-border);border-radius:20px;padding:3px 6px 3px 14px;{% if not g.category.active %}opacity:0.5;{% endif %}">
         <span style="font-size:0.82rem;font-weight:600;color:var(--att-text-dark);">{{ g.category.name }}</span>
@@ -41,8 +41,8 @@
   </div>
 
   <!-- ── Add template ───────────────────────────────────────────── -->
-  <div class="att-card" style="padding:16px 20px;margin-bottom:1.5rem;">
-    <div style="font-size:0.9rem;font-weight:700;color:var(--att-text-dark);margin-bottom:12px;">Add New Template</div>
+  <div class="att-card" style="padding:12px 14px;margin-bottom:0.75rem;">
+    <div style="font-size:0.9rem;font-weight:700;color:var(--att-text-dark);margin-bottom:8px;">Add New Template</div>
     <form method="POST" action="{% url 'concerns:template_add' %}" style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
       {% csrf_token %}
       <div>
@@ -67,11 +67,11 @@
 
   <!-- ── Templates grouped by category ──────────────────────────── -->
   {% if templates_exist %}
-  <div style="display:flex;flex-direction:column;gap:1.25rem;">
+  <div style="display:flex;flex-direction:column;gap:0.75rem;">
     {% for g in category_groups %}
     {% if g.templates %}
     <div class="att-card" style="overflow:hidden;">
-      <div style="padding:10px 16px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div style="padding:8px 14px;border-bottom:1px solid var(--att-border);display:flex;align-items:center;justify-content:space-between;gap:10px;">
         <span style="display:inline-flex;align-items:center;gap:8px;font-size:0.85rem;font-weight:700;color:var(--att-text-dark);">
           {{ g.category.name }}
           {% if not g.category.active %}
