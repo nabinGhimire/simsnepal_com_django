@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Entrance Card</title>
+<style type="text/css">
+    @page { size: A4 portrait; margin: 6mm; }
+    body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #000000; margin: 0; text-align: left; }
+    .card { float: left; width: 92mm; border: 1px solid #000000; padding: 2mm 2.5mm; margin: 0 1mm 3mm 1mm; page-break-inside: avoid; }
+    table.hdr { width: 87mm; border-collapse: collapse; }
+    table.hdr td { vertical-align: middle; padding: 0; }
+    td.logo { width: 16mm; }
+    td.logo img { width: 13mm; }
+    .sch { font-family: "Times New Roman", Georgia, serif; font-size: 12pt; font-weight: bold; }
+    .loc { font-size: 8pt; }
+    .title { font-size: 9pt; font-weight: bold; margin-top: 0.5mm; }
+    .terminal { background-color: #000000; color: #ffffff; text-align: center; font-weight: bold; font-size: 9.5pt; padding: 1mm; margin: 1.5mm 0; }
+    table.det { width: 87mm; border-collapse: collapse; }
+    table.det td { font-size: 9pt; padding: 0.8mm 0; vertical-align: top; }
+    table.det td.k { font-weight: bold; width: 27mm; }
+    table.det td.c { width: 4mm; }
+    table.det td.v { font-weight: bold; }
+    table.sig { width: 87mm; margin-top: 9mm; border-collapse: collapse; }
+    table.sig td { border-top: 1px solid #000000; font-size: 8pt; text-align: center; padding-top: 1mm; width: 50%; }
+</style>
+</head>
+<body>
+{% if count > 1 %}
+{% for data, student in std_reg.items %}
+<div class="card">
+    <table class="hdr"><tr>
+        <td class="logo"><img src="{{ logo }}"></td>
+        <td>
+            <div class="sch">{{ school.name }}</div>
+            <div class="loc">{{ school.location }}</div>
+            <div class="title">EXAM ENTRANCE CARD</div>
+        </td>
+    </tr></table>
+    <div class="terminal">{{ term_exam.term_name|upper }} - {{ year }}</div>
+    <table class="det">
+        <tr><td class="k">Student Name</td><td class="c">:</td><td class="v">{% if student.name|length >= 22 %}{{ student.name|slice:":20" }}..{% else %}{{ student.name }}{% endif %}</td></tr>
+        <tr><td class="k">Symbol No</td><td class="c">:</td><td class="v">{{ student.reg_no }}</td></tr>
+        <tr><td class="k">Class</td><td class="c">:</td><td class="v">{{ student.grade }}</td></tr>
+        <tr><td class="k">Section/Roll</td><td class="c">:</td><td class="v">{{ student.section }}/{{ student.roll_no }}</td></tr>
+    </table>
+    <table class="sig"><tr>
+        <td>Verified By</td>
+        <td>Principal</td>
+    </tr></table>
+</div>
+{% endfor %}
+{% else %}
+<div class="card">
+    <table class="hdr"><tr>
+        <td class="logo"><img src="{{ logo }}"></td>
+        <td>
+            <div class="sch">{{ school.name }}</div>
+            <div class="loc">{{ school.location }}</div>
+            <div class="title">EXAM ENTRANCE CARD</div>
+        </td>
+    </tr></table>
+    <div class="terminal">{{ term_exam.term_name|upper }} - {{ year }}</div>
+    <table class="det">
+        <tr><td class="k">Student Name</td><td class="c">:</td><td class="v"></td></tr>
+        <tr><td class="k">Symbol No</td><td class="c">:</td><td class="v"></td></tr>
+        <tr><td class="k">Class</td><td class="c">:</td><td class="v"></td></tr>
+        <tr><td class="k">Section/Roll</td><td class="c">:</td><td class="v"></td></tr>
+    </table>
+    <table class="sig"><tr>
+        <td>Verified By</td>
+        <td>Principal</td>
+    </tr></table>
+</div>
+{% endif %}
+</body>
+</html>
