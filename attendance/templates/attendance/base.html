@@ -431,8 +431,8 @@
           </li>
 
           <!-- Settings -->
-          <li class="nav-item {% if is_settings %}active{% endif %}">
-            <a class="nav-link font-weight-bold" href="{% url 'attendance:settings' %}">
+          <li class="nav-item dropdown {% if is_settings %}active{% endif %}">
+            <a class="nav-link dropdown-toggle font-weight-bold" href="#" data-bs-toggle="dropdown" role="button" aria-expanded="false">
               <span class="nav-link-icon d-md-none d-lg-inline-block">
                 <svg xmlns="http://www.w3.org/2000/svg" class="icon text-secondary" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
                   <path stroke="none" d="M0 0h24v24H0z" fill="none"/>
@@ -442,6 +442,14 @@
               </span>
               <span class="nav-link-title">Settings</span>
             </a>
+            <div class="dropdown-menu dropdown-menu-arrow">
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}">Settings Overview</a>
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}#settings-general">General</a>
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}#settings-notifications">Notifications</a>
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}#template-manager">Message Templates</a>
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}#settings-locking">Record Locking</a>
+              <a class="dropdown-item" href="{% url 'attendance:settings' %}#settings-reports">Monthly Reports</a>
+            </div>
           </li>
       </div>
     </div>
