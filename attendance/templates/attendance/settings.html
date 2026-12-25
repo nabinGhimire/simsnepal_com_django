@@ -171,7 +171,7 @@
   <div class="d-flex justify-content-between align-items-center py-2 px-3 bg-white" style="border:1px solid #e9ecef;border-radius:8px;">
     <div>
       <h6 class="m-0" style="font-weight:700;color:#212529;font-size:0.92rem;">
-        <i class="fa-solid fa-gear me-2" style="color:#6c757d;"></i>Attendance Settings
+        <i class="fa-solid fa-gear me-2" style="color:#6c757d;"></i>{{ section_title }}
       </h6>
       <span style="font-size:0.72rem;color:#6c757d;">Per-school configuration for attendance rules and notifications</span>
     </div>
@@ -192,6 +192,7 @@
   {% endfor %}
 {% endif %}
 
+{% if active_settings_section == 'templates' %}
 <div class="settings-section" id="template-manager">
   <div class="settings-section-header">
     <div class="section-icon" style="background:#ede7f6;">
@@ -199,7 +200,7 @@
     </div>
     <div>
       <h6>Consecutive Absence Message Templates</h6>
-      <p>Create school-specific messages and select the active template below</p>
+      <p>Create and manage school-specific messages; choose the active template under Notifications</p>
     </div>
   </div>
   <div class="settings-body">
@@ -231,7 +232,7 @@
             {% if editing_template %}Update Template{% else %}Add Template{% endif %}
           </button>
           {% if editing_template %}
-          <a href="{% url 'attendance:settings' %}#template-manager" class="btn btn-outline-secondary btn-sm">Cancel</a>
+          <a href="{% url 'attendance:settings_section' 'templates' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
           {% endif %}
         </div>
       </div>
@@ -252,7 +253,7 @@
             <td class="fw-semibold">{{ template.name }}</td>
             <td style="white-space:pre-wrap;">{{ template.message_template|truncatechars:150 }}</td>
             <td class="text-end text-nowrap">
-              <a href="{% url 'attendance:settings' %}?edit_template={{ template.pk }}#template-manager"
+              <a href="{% url 'attendance:settings_section' 'templates' %}?edit_template={{ template.pk }}"
                  class="btn btn-outline-primary btn-sm">Edit</a>
               {% if template.name != 'Default consecutive absence alert' %}
               <form method="POST" class="d-inline">
@@ -273,10 +274,13 @@
     </div>
   </div>
 </div>
+{% endif %}
 
+{% if active_settings_section != 'templates' %}
 <form method="POST">
   {% csrf_token %}
 
+  {% if active_settings_section == 'general' %}
   <!-- ══ GROUP 1: Subject Conflict Rule ═══════════════════════════════════ -->
   <div class="settings-section" id="settings-general">
     <div class="settings-section-header">
@@ -307,7 +311,9 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
+  {% if active_settings_section == 'notifications' %}
   <!-- ══ GROUP 2: Notification Channels ══════════════════════════════════ -->
   <div class="settings-section" id="settings-notifications">
     <div class="settings-section-header">
@@ -454,7 +460,9 @@
 
     </div>
   </div>
+  {% endif %}
 
+  {% if active_settings_section == 'reports' %}
   <!-- ══ GROUP 4: Monthly Report ══════════════════════════════════════════ -->
   <div class="settings-section" id="settings-reports">
     <div class="settings-section-header">
@@ -481,7 +489,9 @@
       </div>
     </div>
   </div>
+  {% endif %}
 
+  {% if active_settings_section == 'locking' %}
   <!-- ══ GROUP 5: Record Locking ══════════════════════════════════════════ -->
   <div class="settings-section" id="settings-locking">
     <div class="settings-section-header">
@@ -532,6 +542,7 @@
 
     </div>
   </div>
+  {% endif %}
 
   <!-- ══ Save Bar ═══════════════════════════════════════════════════════ -->
   <div class="save-bar">
@@ -544,15 +555,23 @@
   </div>
 
 </form>
+{% endif %}
 
+{% if active_settings_section == 'notifications' %}
 <script>
   // Toggle consecutive threshold visibility
   document.getElementById('id_consecutive_toggle').addEventListener('change', function () {
     document.getElementById('consecutive-threshold-wrap').style.display = this.checked ? 'flex' : 'none';
   });
+</script>
+{% endif %}
+
+{% if active_settings_section == 'locking' %}
+<script>
   // Toggle lock hours visibility
   document.getElementById('id_lock_toggle').addEventListener('change', function () {
     document.getElementById('lock-hours-wrap').style.display = this.checked ? 'flex' : 'none';
   });
 </script>
+{% endif %}
 {% endblock %}

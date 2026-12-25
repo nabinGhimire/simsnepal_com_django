@@ -6,6 +6,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase
 
 from sms.models import ResultManagement
+from attendance.views import attendance_settings as attendance_settings_view
 from attendance.notifications import (
     _attendance_message,
     _should_notify,
@@ -234,6 +235,49 @@ class AttendanceNotificationTests(SimpleTestCase):
         send_message.assert_called_once()
         self.assertIn('Student One विगत 5 दिनदेखि अनुपस्थित छन्/छिन्', send_message.call_args.args[1])
         create_log.assert_called_once()
+
+
+class AttendanceSettingsSectionTests(SimpleTestCase):
+    def test_general_page_save_does_not_overwrite_other_settings(self):
+        school = SimpleNamespace(id=1)
+        settings_obj = SimpleNamespace(
+            consecutive_absence_template_id=2,
+            subject_conflict_rule='absent_wins',
+            notify_sms=True,
+            notify_on_absent=True,
+            save=MagicMock(),
+        )
+        request = RequestFactory().post(
+            '/attendance/settings/general/',
+            {'subject_conflict_rule': 'present_wins'},
+        )
+        request.user = SimpleNamespace(is_authenticated=True)
+
+        with patch(
+            'attendance.views.get_current_school', return_value=school,
+        ), patch(
+            'attendance.views.SchoolGrade.objects.filter'
+        ) as grade_filter, patch(
+            'attendance.views.AttendanceSettings.objects.get_or_create',
+            return_value=(settings_obj, False),
+        ), patch(
+            'attendance.views.AttendanceMessageTemplate.objects.get_or_create',
+            return_value=(SimpleNamespace(pk=2), False),
+        ), patch(
+            'attendance.views.messages.success'
+        ) as add_success:
+            grades = grade_filter.return_value.select_related.return_value.order_by.return_value
+            grades.values_list.return_value.distinct.return_value = []
+
+            response = attendance_settings_view(request, 'general')
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/attendance/settings/general/')
+        self.assertEqual(settings_obj.subject_conflict_rule, 'present_wins')
+        self.assertTrue(settings_obj.notify_sms)
+        self.assertTrue(settings_obj.notify_on_absent)
+        settings_obj.save.assert_called_once()
+        add_success.assert_called_once()
 
 
 class TeacherMarksInputTests(SimpleTestCase):
