@@ -50,8 +50,8 @@
           <div class="col-12"><dt>Address</dt><dd>{{ staff.address|default:"—" }}</dd></div>
           <div class="col-6"><dt>Date of Birth (AD)</dt><dd>{% if staff.dob %}{{ staff.dob|date:'Y-m-d' }}{% else %}—{% endif %}</dd></div>
           <div class="col-6"><dt>Date of Birth (BS)</dt><dd>{{ staff.bs_dob_display|default:"—" }}</dd></div>
-          <div class="col-6"><dt>Joined On (AD)</dt><dd>{% if staff.joined_on %}{{ staff.joined_on|date:'Y-m-d' }}{% else %}—{% endif %}</dd></div>
           <div class="col-6"><dt>Joined On (BS)</dt><dd>{{ staff.bs_joined_display|default:"—" }}</dd></div>
+          <div class="col-6"><dt>Left On (BS)</dt><dd>{{ staff.bs_left_display|default:"—" }}</dd></div>
         </dl>
       </div>
     </div>

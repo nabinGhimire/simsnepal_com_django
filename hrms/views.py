@@ -125,6 +125,17 @@ def _parse_ad_date(raw):
         return None
 
 
+def _parse_bs_date(raw):
+    """Parse a BS 'YYYY-MM-DD' value and return its equivalent AD date."""
+    if not raw:
+        return None
+    try:
+        year, month, day = (int(part) for part in raw.strip().split('-'))
+        return nepali_datetime.date(year, month, day).to_datetime_date()
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
 def _parse_time(raw):
     """Parse an 'HH:MM' (or 'HH:MM:SS') value into a time, or None."""
     raw = (raw or '').strip()
@@ -886,16 +897,24 @@ def staff_add(request):
         role = request.POST.get('role') or Staff.ROLE_TEACHER
         salutation = _clean_salutation(request.POST.get('salutation'))
         user_id = request.POST.get('user') or None
+        joined_raw = (request.POST.get('joined_on') or '').strip()
+        left_raw = (request.POST.get('left_on') or '').strip()
+        joined_on = _parse_bs_date(joined_raw)
+        left_on = _parse_bs_date(left_raw)
 
         if not full_name:
             messages.error(request, 'Full name is required.')
         elif role not in dict(Staff.ROLE_CHOICES):
             messages.error(request, 'Choose a valid role.')
+        elif joined_raw and joined_on is None:
+            messages.error(request, 'Enter a valid joined date in BS.')
+        elif left_raw and left_on is None:
+            messages.error(request, 'Enter a valid leaving date in BS.')
         else:
             if user_id and Staff.objects.filter(school_id=school_id, user_id=user_id).exists():
                 messages.error(request, 'That login account is already linked to a staff member.')
             else:
-                Staff.objects.create(
+                staff = Staff.objects.create(
                     school_id=school_id,
                     user_id=user_id or None,
                     role=role,
@@ -908,13 +927,18 @@ def staff_add(request):
                     phone=(request.POST.get('phone') or '').strip(),
                     address=(request.POST.get('address') or '').strip(),
                     dob=_parse_ad_date(request.POST.get('dob')),
-                    joined_on=_parse_ad_date(request.POST.get('joined_on')),
+                    joined_on=joined_on,
+                    left_on=left_on,
                     emergency_contact_name=(request.POST.get('emergency_contact_name') or '').strip(),
                     emergency_contact_phone=(request.POST.get('emergency_contact_phone') or '').strip(),
                     emergency_contact_email=(request.POST.get('emergency_contact_email') or '').strip(),
                     other_info=(request.POST.get('other_info') or '').strip(),
+                    status=left_on is None or left_on > timezone.localdate(),
                     created_by=request.user,
                 )
+                if role == Staff.ROLE_TEACHER and staff.user_id:
+                    school = get_object_or_404(SchoolBranch, pk=school_id)
+                    services.ensure_teacher_registry(school, staff.user, request.user)
                 messages.success(request, f'Staff "{full_name}" added.')
                 return redirect('hrms:staff_list')
 
@@ -944,11 +968,19 @@ def staff_edit(request, staff_id):
         full_name = (request.POST.get('full_name') or '').strip()
         role = request.POST.get('role') or staff.role
         user_id = request.POST.get('user') or None
+        joined_raw = (request.POST.get('joined_on') or '').strip()
+        left_raw = (request.POST.get('left_on') or '').strip()
+        joined_on = _parse_bs_date(joined_raw)
+        left_on = _parse_bs_date(left_raw)
 
         if not full_name:
             messages.error(request, 'Full name is required.')
         elif role not in dict(Staff.ROLE_CHOICES):
             messages.error(request, 'Choose a valid role.')
+        elif joined_raw and joined_on is None:
+            messages.error(request, 'Enter a valid joined date in BS.')
+        elif left_raw and left_on is None:
+            messages.error(request, 'Enter a valid leaving date in BS.')
         elif (user_id and Staff.objects.filter(school_id=school_id, user_id=user_id)
               .exclude(pk=staff.pk).exists()):
             messages.error(request, 'That login account is already linked to a staff member.')
@@ -964,13 +996,20 @@ def staff_edit(request, staff_id):
             staff.phone = (request.POST.get('phone') or '').strip()
             staff.address = (request.POST.get('address') or '').strip()
             staff.dob = _parse_ad_date(request.POST.get('dob'))
-            staff.joined_on = _parse_ad_date(request.POST.get('joined_on'))
+            staff.joined_on = joined_on
+            staff.left_on = left_on
             staff.emergency_contact_name = (request.POST.get('emergency_contact_name') or '').strip()
             staff.emergency_contact_phone = (request.POST.get('emergency_contact_phone') or '').strip()
             staff.emergency_contact_email = (request.POST.get('emergency_contact_email') or '').strip()
             staff.other_info = (request.POST.get('other_info') or '').strip()
-            staff.status = request.POST.get('status') == 'on' or request.POST.get('status') == 'true'
+            staff.status = (
+                (request.POST.get('status') == 'on' or request.POST.get('status') == 'true')
+                and (left_on is None or left_on > timezone.localdate())
+            )
             staff.save()
+            if role == Staff.ROLE_TEACHER and staff.user_id:
+                school = get_object_or_404(SchoolBranch, pk=school_id)
+                services.ensure_teacher_registry(school, staff.user, request.user)
             messages.success(request, 'Staff details updated.')
             return redirect('hrms:staff_detail', staff_id=staff.pk)
 

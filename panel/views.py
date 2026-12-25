@@ -101,6 +101,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.http import HttpResponseForbidden
 from .forms import PlatformSettingForm
 from sms.models import SchoolBranch, BranchUser, Teacher, Group, StudentSession, Student, Section, GroupMembership, SchoolGrade, GradeLevel, EduSession, SchoolTerm, PlatformSetting, StudentProfile, StudentHealthRecord, SchoolModuleSubscription, STUDENT_LANGUAGE_CHOICES
+from hrms.services import ensure_teacher_registry
 from .context_processors import PANEL_MODULES, CORE_MODULE_KEYS, get_module_url
 from sms.hamro import ensure_channel, ensure_group, add_user_to_group, user_exists_in_hamro, send_message_to_thread
 from django.contrib import messages
@@ -6701,14 +6702,9 @@ def add_teacher(request):
                 
                 admin_branch = BranchUser.objects.filter(user=user, status=True).first()
                 if admin_branch:
-                    BranchUser.objects.get_or_create(
-                        school=admin_branch.school,
-                        user=obj,
-                        defaults={
-                            "admin_status": False,
-                            "status": True,
-                            "added_by": admin_branch.added_by
-                        }
+                    ensure_teacher_registry(
+                        admin_branch.school, obj, user,
+                        branch_added_by=admin_branch.added_by,
                     )
                     # Optional: auto-assign subjects only in development (remove for production)
                     if settings.DEBUG and username in ["iostest@hamro.com", "teacher", "9876543210"]:
@@ -6757,14 +6753,9 @@ def add_teacher(request):
                     
                     admin_branch = BranchUser.objects.filter(user=user, status=True).first()
                     if admin_branch:
-                        BranchUser.objects.get_or_create(
-                            school=admin_branch.school,
-                            user=obj,
-                            defaults={
-                                "admin_status": False,
-                                "status": True,
-                                "added_by": admin_branch.added_by
-                            }
+                        ensure_teacher_registry(
+                            admin_branch.school, obj, user,
+                            branch_added_by=admin_branch.added_by,
                         )
                         if settings.DEBUG and username in ["iostest@hamro.com", "teacher", "9876543210"]:
                             current_session = get_current_session()

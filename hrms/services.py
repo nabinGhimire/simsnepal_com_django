@@ -16,10 +16,48 @@ from django.db import transaction
 from django.utils import timezone
 
 from patro import services as patro_services
+from sms.models import BranchUser, Teacher
+from sso.models import HamroUserProfile
 
 from .models import (
     HRMSSettings, Staff, StaffAttendance, StaffGroupMembership, StaffPunch,
 )
+
+
+def ensure_teacher_registry(school, user, added_by, branch_added_by=None):
+    """Keep linked teacher accounts represented in both legacy and HRMS records."""
+    profile = HamroUserProfile.objects.filter(user=user).first()
+    platform_id = profile.hamro_uuid if profile else None
+
+    teacher, _ = Teacher.objects.get_or_create(
+        teacher=user,
+        defaults={'added_by': added_by, 'external_id': platform_id},
+    )
+    if platform_id and not teacher.external_id:
+        teacher.external_id = platform_id
+        teacher.save(update_fields=['external_id'])
+
+    BranchUser.objects.get_or_create(
+        school=school,
+        user=user,
+        defaults={
+            'admin_status': False,
+            'status': True,
+            'added_by': branch_added_by or school.owner,
+        },
+    )
+
+    return Staff.objects.get_or_create(
+        school=school,
+        user=user,
+        defaults={
+            'role': Staff.ROLE_TEACHER,
+            'full_name': (user.get_full_name() or user.username)[:150],
+            'email': user.email or '',
+            'phone': (profile.mobile_number or '') if profile else '',
+            'created_by': added_by,
+        },
+    )[0]
 
 
 # ── Shift resolution ──────────────────────────────────────────────────────────

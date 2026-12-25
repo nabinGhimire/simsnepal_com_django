@@ -7,7 +7,8 @@ to surface absent teachers and suggest free ("leisure") teachers for
 substitution.
 
 Date convention: AD ``DateField``s are canonical for queries; BS (Bikram
-Sambat) values are derived for display via ``nepali_datetime`` — never stored.
+Sambat) values are converted on entry and derived for display via
+``nepali_datetime``.
 """
 
 from __future__ import annotations
@@ -114,7 +115,8 @@ class Staff(models.Model):
     phone = models.CharField(max_length=30, blank=True)
     address = models.CharField(max_length=255, blank=True)
     dob = models.DateField(null=True, blank=True, help_text='AD date. BS derived for display.')
-    joined_on = models.DateField(null=True, blank=True, help_text='AD date. BS derived for display.')
+    joined_on = models.DateField(null=True, blank=True, help_text='Stored as AD; entered and displayed as BS.')
+    left_on = models.DateField(null=True, blank=True, help_text='Stored as AD; entered and displayed as BS.')
 
     emergency_contact_name = models.CharField(max_length=150, blank=True)
     emergency_contact_phone = models.CharField(max_length=30, blank=True)
@@ -232,6 +234,10 @@ class Staff(models.Model):
     @property
     def bs_joined_display(self) -> str:
         return self._bs(self.joined_on)
+
+    @property
+    def bs_left_display(self) -> str:
+        return self._bs(self.left_on)
 
 
 class StaffDocument(models.Model):

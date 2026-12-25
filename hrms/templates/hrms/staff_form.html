@@ -1,6 +1,12 @@
 {% extends 'hrms/base.html' %}
+{% load static %}
 
 {% block title %}{% if mode == 'edit' %}Edit Staff{% else %}Add Staff{% endif %} | SIMSnepal{% endblock %}
+
+{% block extra_css %}
+{{ block.super }}
+<link href="https://cdn.hamro.com/hamro/css/nepali.datepicker.v4.0.1.min.css" rel="stylesheet" type="text/css"/>
+{% endblock %}
 
 {% block hr_content %}
 <div class="p-3">
@@ -86,7 +92,7 @@
                  placeholder="Optional employee code">
         </div>
         <div class="hr-field">
-          <label for="user">Linked Login Account</label>
+          <label for="user">Linked Teacher Account</label>
           <select id="user" name="user" class="hr-input">
             <option value="">— None (profile only) —</option>
             {% for u in linkable_users %}
@@ -96,7 +102,11 @@
             </option>
             {% endfor %}
           </select>
-          <span class="text-secondary" style="font-size:.72rem;">Link a teacher's existing login. Leave empty for profile-only staff.</span>
+          <span class="text-secondary" style="font-size:.72rem;">
+            Teachers do not need a SIMS login. Link an existing school teacher account for legacy roster and HamroApp sync.
+            For a new HamroApp teacher, use <a href="{% url 'panel:add_teacher' %}">Admin &rarr; Add Teacher</a>;
+            profile-only records are not synced until linked.
+          </span>
         </div>
       </div>
     </div>
@@ -130,12 +140,16 @@
           {% endif %}
         </div>
         <div class="hr-field">
-          <label for="joined_on">Joined On (AD)</label>
-          <input type="date" id="joined_on" name="joined_on" class="hr-input"
-                 value="{% if form.joined_on %}{{ form.joined_on }}{% else %}{{ staff.joined_on|date:'Y-m-d' }}{% endif %}">
-          {% if mode == 'edit' and staff.bs_joined_display %}
-          <span class="text-secondary" style="font-size:.72rem;">BS: {{ staff.bs_joined_display }}</span>
-          {% endif %}
+          <label for="joined_on">Joined On (BS)</label>
+          <input type="text" id="joined_on" name="joined_on" class="hr-input nepali-date" readonly
+                 value="{% if form.joined_on %}{{ form.joined_on }}{% else %}{{ staff.bs_joined_display }}{% endif %}"
+                 placeholder="YYYY-MM-DD">
+        </div>
+        <div class="hr-field">
+          <label for="left_on">Left On (BS)</label>
+          <input type="text" id="left_on" name="left_on" class="hr-input nepali-date" readonly
+                 value="{% if form.left_on %}{{ form.left_on }}{% else %}{{ staff.bs_left_display }}{% endif %}"
+                 placeholder="YYYY-MM-DD">
         </div>
       </div>
     </div>
@@ -280,6 +294,16 @@
         if (derived) gen.value = derived;
       });
     })();
+  </script>
+  <script src="{% static 'js/nepali.datepicker.fixed.js' %}" type="text/javascript"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      document.querySelectorAll(".nepali-date").forEach(function (input) {
+        if (typeof input.nepaliDatePicker === "function") {
+          input.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 10 });
+        }
+      });
+    });
   </script>
 
 </div>

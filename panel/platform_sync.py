@@ -2,6 +2,9 @@ import logging
 import time
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
+from hrms.models import Staff
+from sso.models import HamroUserProfile
 from sms.models import Group, Teacher, StudentSession, TeacherSubjectAccess, Section, SchoolGrade, PlatformSetting, PlatformUserMapping, GroupMembershipCache
 from sms.hamro import create_thread, update_thread, add_users_to_thread_batch, lookup_hamro_users_batch, format_phone, get_thread_users, remove_user_from_thread, remove_users_from_thread_batch, update_user_role_in_thread, get_thread_participants, update_user_roles_batch, thread_exists, delete_thread, list_threads
 
@@ -363,6 +366,32 @@ def normalize_group_name(grade_name, section_name, session_year, section_count):
     else:
         return f"{prefix}{grade_name} {session_year}"
 
+def _teacher_records_for_school(school):
+    inactive_staff_ids = Staff.objects.filter(school=school).filter(
+        Q(status=False)
+        | ~Q(role=Staff.ROLE_TEACHER)
+        | Q(left_on__lte=timezone.localdate())
+    ).exclude(user_id__isnull=True).values_list('user_id', flat=True)
+
+    return list(
+        Teacher.objects.filter(
+            teacher__branchuser__school=school,
+            teacher__branchuser__status=True,
+        )
+        .exclude(teacher_id__in=inactive_staff_ids)
+        .select_related('teacher')
+        .distinct()
+    )
+
+
+def _teacher_hamro_ids(teacher_users):
+    user_ids = [user.id for user in teacher_users]
+    return dict(
+        HamroUserProfile.objects.filter(user_id__in=user_ids)
+        .values_list('user_id', 'hamro_uuid')
+    )
+
+
 def sync_school_channel(school, session):
     """Ensure a school-wide channel/group exists and add all teachers and parents (batch mode).
     Thread type (channel vs group) is controlled by school.school_channel_as_channel config.
@@ -435,23 +464,8 @@ def sync_school_channel(school, session):
                 logger.error(f"Failed to create school channel on platform: {e}")
                 return None
 
-    # Gather all teachers in the school (via teaching assignments only)
-    teacher_users = [
-        t.teacher for t in Teacher.objects.filter(
-            teacher__teachersubjectaccess__subject__branch=school,
-            teacher__teachersubjectaccess__status=True,
-        ).select_related('teacher').distinct()
-    ]
-    
-    # Also include teachers added by school users but without subject assignments
-    teacher_ids_with_access = set(u.id for u in teacher_users)
-    extra_teachers = Teacher.objects.filter(
-        added_by__branchuser__school=school
-    ).exclude(
-        teacher_id__in=teacher_ids_with_access
-    ).select_related('teacher').distinct()
-    for t in extra_teachers:
-        teacher_users.append(t.teacher)
+    teacher_records = _teacher_records_for_school(school)
+    teacher_users = list({record.teacher_id: record.teacher for record in teacher_records}.values())
     
     emails_to_lookup = [t.email for t in teacher_users if t.email]
     phones_to_lookup = [format_phone(t.username) for t in teacher_users if t.username and t.username.isdigit()]
@@ -494,20 +508,20 @@ def sync_school_channel(school, session):
     
     # Update teacher external IDs locally if looked up
     # Pre-fetch all Teacher objects for these users to avoid N+1 queries
-    teacher_user_ids = [u.id for u in teacher_users]
-    teacher_objs_map = {
-        t.teacher_id: t for t in Teacher.objects.filter(teacher_id__in=teacher_user_ids)
-    }
+    teacher_objs_map = {record.teacher_id: record for record in teacher_records}
+    profile_ids = _teacher_hamro_ids(teacher_users)
     teachers_to_save = []
     for t_user in teacher_users:
         teacher_obj = teacher_objs_map.get(t_user.id)
         ext_id = teacher_obj.external_id if teacher_obj else None
         
         if not ext_id:
+            ext_id = profile_ids.get(t_user.id)
             if t_user.email:
-                norm_email = normalize_lookup_key(t_user.email)
-                if norm_email in users_map:
-                    ext_id = users_map[norm_email]
+                if not ext_id:
+                    norm_email = normalize_lookup_key(t_user.email)
+                    if norm_email in users_map:
+                        ext_id = users_map[norm_email]
             if not ext_id and t_user.username and t_user.username.isdigit():
                 norm_phone = normalize_lookup_key(format_phone(t_user.username))
                 if norm_phone in users_map:
@@ -571,11 +585,13 @@ def sync_teachers_group(school, session):
             logger.error(f"Could not create teachers {desired_type} on platform for {group_name}")
             return None
     else:
-        # Update name if school was renamed
         if group_obj.name != group_name:
-            if group_obj.external_id:
-                update_thread(group_obj.external_id, group_name, is_channel=is_channel, school=school)
+            if group_obj.external_id and not update_thread(
+                    group_obj.external_id, group_name, is_channel=is_channel, school=school):
+                logger.error(f"Failed to rename teachers group {group_obj.external_id} to {group_name}")
+                return None
             group_obj.name = group_name
+            group_obj.save(update_fields=['name'])
         # Check if thread type matches config — if not, update in-place via is_channel
         current_is_broadcast = group_obj.is_broadcast
         if current_is_broadcast != is_channel and group_obj.external_id:
@@ -597,12 +613,6 @@ def sync_teachers_group(school, session):
                 logger.error(f"Failed to check teachers group existence: {e}")
                 return None
 
-        # Now update name if needed (only if thread still exists)
-        if group_obj.external_id and group_obj.name != group_name:
-            update_thread(group_obj.external_id, group_name, school=school)
-            group_obj.name = group_name
-            group_obj.save()
-
         # Recreate only if external_id is confirmed missing
         if not group_obj.external_id:
             try:
@@ -617,13 +627,8 @@ def sync_teachers_group(school, session):
                 logger.error(f"Failed to create teachers group on platform: {e}")
                 return None
 
-    # Fetch all teachers (via teaching assignments only)
-    teacher_users = [
-        t.teacher for t in Teacher.objects.filter(
-            teacher__teachersubjectaccess__subject__branch=school,
-            teacher__teachersubjectaccess__status=True,
-        ).select_related('teacher').distinct()
-    ]
+    teacher_records = _teacher_records_for_school(school)
+    teacher_users = list({record.teacher_id: record.teacher for record in teacher_records}.values())
 
     emails_to_lookup = [t.email for t in teacher_users if t.email]
     phones_to_lookup = [format_phone(t.username) for t in teacher_users if t.username and t.username.isdigit()]
@@ -635,6 +640,7 @@ def sync_teachers_group(school, session):
 
     to_add_ids = []
     admin_ids = set()
+    profile_ids = _teacher_hamro_ids(teacher_users)
 
     # Auto-add the school owner/admin to protect them from removal
     owner_platform_id = get_owner_platform_id(school)
@@ -643,20 +649,19 @@ def sync_teachers_group(school, session):
         admin_ids.add(owner_platform_id)
 
     # Pre-fetch all Teacher objects to avoid N+1 queries
-    teacher_user_ids = [u.id for u in teacher_users]
-    teacher_objs_map = {
-        t.teacher_id: t for t in Teacher.objects.filter(teacher_id__in=teacher_user_ids)
-    }
+    teacher_objs_map = {record.teacher_id: record for record in teacher_records}
     teachers_to_save = []
     for t_user in teacher_users:
         teacher_obj = teacher_objs_map.get(t_user.id)
         ext_id = teacher_obj.external_id if teacher_obj else None
         
         if not ext_id:
+            ext_id = profile_ids.get(t_user.id)
             if t_user.email:
-                norm_email = normalize_lookup_key(t_user.email)
-                if norm_email in users_map:
-                    ext_id = users_map[norm_email]
+                if not ext_id:
+                    norm_email = normalize_lookup_key(t_user.email)
+                    if norm_email in users_map:
+                        ext_id = users_map[norm_email]
             if not ext_id and t_user.username and t_user.username.isdigit():
                 norm_phone = normalize_lookup_key(format_phone(t_user.username))
                 if norm_phone in users_map:
