@@ -163,6 +163,12 @@
     margin-top: 8px;
     z-index: 10;
   }
+  .section-save-bar {
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid #e3e8ef;
+    padding: 10px 16px;
+  }
 </style>
 {% endblock %}
 
@@ -199,15 +205,24 @@
       <i class="fa-solid fa-message" style="color:#7b1fa2;"></i>
     </div>
     <div>
-      <h6>Consecutive Absence Message Templates</h6>
-      <p>Create and manage school-specific messages; choose the active template under Notifications</p>
+      <h6>Attendance Message Templates</h6>
+      <p>Create and manage school-specific daily and consecutive absence messages</p>
     </div>
   </div>
   <div class="settings-body">
     <p class="mb-2" style="font-size:0.74rem;color:#6c757d;">
-      Available placeholders: <code>&#123;&#123;students_name&#125;&#125;</code> and <code>&#123;&#123;absent_days&#125;&#125;</code>.
-      Both are required. The selected template is sent to the student's parent group after the configured absence threshold.
+      Daily messages are used for ordinary or already-reported absences. Consecutive messages are used for unreported absence streaks at the configured threshold.
+      Templates go to student-parent groups; class-group messages remain generic.
     </p>
+    <div class="alert alert-light border py-2 px-3 mb-3" style="font-size:0.75rem;">
+      <strong>Available placeholders</strong>
+      <ul class="mb-1 mt-1 ps-3">
+        <li><code>&#123;&#123;student_name&#125;&#125;</code> — student's name. The older <code>&#123;&#123;students_name&#125;&#125;</code> spelling is also accepted.</li>
+        <li><code>&#123;&#123;absent_days&#125;&#125;</code> — consecutive recorded absent days, including today.</li>
+        <li><code>&#123;&#123;attendance_date&#125;&#125;</code> — attendance date in BS.</li>
+      </ul>
+      Daily templates must include a student-name placeholder. Consecutive templates must also include <code>&#123;&#123;absent_days&#125;&#125;</code>.
+    </div>
     <form method="POST" class="mb-3">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_message_template">
@@ -220,11 +235,20 @@
           <input id="template-name" name="template_name" required maxlength="120"
                  class="form-control form-control-sm"
                  value="{{ editing_template.name|default:'' }}">
+          <label for="template-type" class="form-label mb-1 mt-2" style="font-size:0.75rem;font-weight:600;">Message type</label>
+          <select id="template-type" name="template_type" class="form-select form-select-sm" required>
+            {% for value, label in template_type_choices %}
+            <option value="{{ value }}"
+                    {% if editing_template %}{% if editing_template.template_type == value %}selected{% endif %}{% elif value == 'daily_absence' %}selected{% endif %}>
+              {{ label }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
         <div class="col-md-8">
           <label for="template-message" class="form-label mb-1" style="font-size:0.75rem;font-weight:600;">Message</label>
           <textarea id="template-message" name="message_template" required rows="4"
-                    class="form-control form-control-sm">{% if editing_template %}{{ editing_template.message_template }}{% else %}{{ default_template_text }}{% endif %}</textarea>
+                    class="form-control form-control-sm">{% if editing_template %}{{ editing_template.message_template }}{% else %}{{ default_daily_template_text }}{% endif %}</textarea>
         </div>
         <div class="col-12 d-flex gap-2">
           <button type="submit" class="btn btn-outline-primary btn-sm">
@@ -232,7 +256,7 @@
             {% if editing_template %}Update Template{% else %}Add Template{% endif %}
           </button>
           {% if editing_template %}
-          <a href="{% url 'attendance:settings_section' 'templates' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+          <a href="{% url 'attendance:settings_templates' %}" class="btn btn-outline-secondary btn-sm">Cancel</a>
           {% endif %}
         </div>
       </div>
@@ -242,6 +266,7 @@
       <table class="table table-sm align-middle mb-0" style="font-size:0.75rem;">
         <thead>
           <tr>
+            <th>Type</th>
             <th>Template</th>
             <th>Message preview</th>
             <th class="text-end">Actions</th>
@@ -250,12 +275,13 @@
         <tbody>
           {% for template in attendance_templates %}
           <tr>
+            <td>{{ template.get_template_type_display }}</td>
             <td class="fw-semibold">{{ template.name }}</td>
             <td style="white-space:pre-wrap;">{{ template.message_template|truncatechars:150 }}</td>
             <td class="text-end text-nowrap">
-              <a href="{% url 'attendance:settings_section' 'templates' %}?edit_template={{ template.pk }}"
+              <a href="{% url 'attendance:settings_templates' %}?edit_template={{ template.pk }}"
                  class="btn btn-outline-primary btn-sm">Edit</a>
-              {% if template.name != 'Default consecutive absence alert' %}
+              {% if template.name != 'Default consecutive absence alert' and template.name != 'Default daily absence alert' %}
               <form method="POST" class="d-inline">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="delete_message_template">
@@ -267,20 +293,75 @@
             </td>
           </tr>
           {% empty %}
-          <tr><td colspan="3" class="text-muted text-center">No message templates found.</td></tr>
+          <tr><td colspan="4" class="text-muted text-center">No message templates found.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+<div class="settings-section">
+  <div class="settings-section-header">
+    <div class="section-icon" style="background:#e3f0fb;">
+      <i class="fa-solid fa-calendar-day" style="color:#1976d2;"></i>
+    </div>
+    <div>
+      <h6>Daily Absence Message</h6>
+      <p>Used for daily absences and absences already reported to the school</p>
+    </div>
+  </div>
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="set_active_template">
+    <input type="hidden" name="template_type" value="daily_absence">
+    <div class="settings-body d-flex align-items-center gap-2">
+      <select name="template_id" class="form-select form-select-sm" required>
+        {% for template in daily_templates %}
+        <option value="{{ template.pk }}"
+                {% if settings.daily_absence_template_id == template.pk %}selected{% endif %}>
+          {{ template.name }}
+        </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm text-nowrap">Save Daily Template</button>
+    </div>
+  </form>
+</div>
+
+<div class="settings-section">
+  <div class="settings-section-header">
+    <div class="section-icon" style="background:#fff3e0;">
+      <i class="fa-solid fa-calendar-days" style="color:#e67700;"></i>
+    </div>
+    <div>
+      <h6>Consecutive Absence Message</h6>
+      <p>Used for unreported absences when the streak reaches the configured threshold</p>
+    </div>
+  </div>
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="set_active_template">
+    <input type="hidden" name="template_type" value="consecutive_absence">
+    <div class="settings-body d-flex align-items-center gap-2">
+      <select name="template_id" class="form-select form-select-sm" required>
+        {% for template in consecutive_templates %}
+        <option value="{{ template.pk }}"
+                {% if settings.consecutive_absence_template_id == template.pk %}selected{% endif %}>
+          {{ template.name }}
+        </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm text-nowrap">Save Consecutive Template</button>
+    </div>
+  </form>
+</div>
 {% endif %}
 
-{% if active_settings_section != 'templates' %}
+{% if active_settings_section == 'settings' %}
 <form method="POST">
   {% csrf_token %}
-
-  {% if active_settings_section == 'general' %}
+  <input type="hidden" name="settings_group" value="general">
   <!-- ══ GROUP 1: Subject Conflict Rule ═══════════════════════════════════ -->
   <div class="settings-section" id="settings-general">
     <div class="settings-section-header">
@@ -310,10 +391,15 @@
         </div>
       </div>
     </div>
+    <div class="section-save-bar">
+      <button type="submit" class="btn btn-primary btn-sm">Save General Settings</button>
+    </div>
   </div>
-  {% endif %}
+  </form>
 
-  {% if active_settings_section == 'notifications' %}
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="settings_group" value="channels">
   <!-- ══ GROUP 2: Notification Channels ══════════════════════════════════ -->
   <div class="settings-section" id="settings-notifications">
     <div class="settings-section-header">
@@ -366,7 +452,14 @@
       </div>
     </div>
   </div>
+    <div class="section-save-bar">
+      <button type="submit" class="btn btn-primary btn-sm">Save Notification Channels</button>
+    </div>
+  </form>
 
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="settings_group" value="triggers">
   <!-- ══ GROUP 3: Notification Triggers ══════════════════════════════════ -->
   <div class="settings-section" id="settings-notification-triggers">
     <div class="settings-section-header">
@@ -375,7 +468,10 @@
       </div>
       <div>
         <h6>Notification Triggers</h6>
-        <p>When to notify parents — uses the channels selected above</p>
+        <p>
+          When to notify parents — uses the channels selected above.
+          <a href="{% url 'attendance:settings_templates' %}">Choose daily and consecutive messages</a>.
+        </p>
       </div>
     </div>
     <div class="settings-body">
@@ -417,23 +513,6 @@
 
       <div class="setting-row">
         <div class="setting-label">
-          Consecutive absence message
-          <small>Used for unreported absences once the student's streak reaches the threshold above. Class-group alerts stay generic.</small>
-        </div>
-        <div class="setting-control">
-          <select name="consecutive_absence_template" class="form-select form-select-sm" required>
-            {% for template in attendance_templates %}
-            <option value="{{ template.pk }}"
-                    {% if settings.consecutive_absence_template_id == template.pk %}selected{% endif %}>
-              {{ template.name }}
-            </option>
-            {% endfor %}
-          </select>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <div class="setting-label">
           Notify on late absence (subject flip)
           <small>Student was present on one subject then absent on a later subject the same day</small>
         </div>
@@ -459,10 +538,15 @@
       </div>
 
     </div>
+    <div class="section-save-bar">
+      <button type="submit" class="btn btn-primary btn-sm">Save Notification Triggers</button>
+    </div>
   </div>
-  {% endif %}
+  </form>
 
-  {% if active_settings_section == 'reports' %}
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="settings_group" value="reports">
   <!-- ══ GROUP 4: Monthly Report ══════════════════════════════════════════ -->
   <div class="settings-section" id="settings-reports">
     <div class="settings-section-header">
@@ -488,10 +572,15 @@
         </div>
       </div>
     </div>
+    <div class="section-save-bar">
+      <button type="submit" class="btn btn-primary btn-sm">Save Report Settings</button>
+    </div>
   </div>
-  {% endif %}
+  </form>
 
-  {% if active_settings_section == 'locking' %}
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="settings_group" value="locking">
   <!-- ══ GROUP 5: Record Locking ══════════════════════════════════════════ -->
   <div class="settings-section" id="settings-locking">
     <div class="settings-section-header">
@@ -541,23 +630,14 @@
       </div>
 
     </div>
-  </div>
-  {% endif %}
-
-  <!-- ══ Save Bar ═══════════════════════════════════════════════════════ -->
-  <div class="save-bar">
-    <div class="d-flex align-items-center justify-content-between">
-      <span style="font-size:0.72rem;color:#6c757d;">Changes apply immediately after saving.</span>
-      <button type="submit" class="btn btn-primary btn-sm px-4" style="font-weight:600;font-size:0.82rem;">
-        <i class="fa-solid fa-floppy-disk me-1"></i> Save Settings
-      </button>
+    <div class="section-save-bar">
+      <button type="submit" class="btn btn-primary btn-sm">Save Locking Settings</button>
     </div>
   </div>
-
-</form>
+  </form>
 {% endif %}
 
-{% if active_settings_section == 'notifications' %}
+{% if active_settings_section == 'settings' %}
 <script>
   // Toggle consecutive threshold visibility
   document.getElementById('id_consecutive_toggle').addEventListener('change', function () {
@@ -566,7 +646,7 @@
 </script>
 {% endif %}
 
-{% if active_settings_section == 'locking' %}
+{% if active_settings_section == 'settings' %}
 <script>
   // Toggle lock hours visibility
   document.getElementById('id_lock_toggle').addEventListener('change', function () {

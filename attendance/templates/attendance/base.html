@@ -443,11 +443,8 @@
               <span class="nav-link-title">Settings</span>
             </a>
             <div class="dropdown-menu dropdown-menu-arrow">
-              <a class="dropdown-item {% if active_settings_section == 'general' %}active{% endif %}" href="{% url 'attendance:settings_section' 'general' %}">General</a>
-              <a class="dropdown-item {% if active_settings_section == 'notifications' %}active{% endif %}" href="{% url 'attendance:settings_section' 'notifications' %}">Notifications</a>
-              <a class="dropdown-item {% if active_settings_section == 'templates' %}active{% endif %}" href="{% url 'attendance:settings_section' 'templates' %}">Message Templates</a>
-              <a class="dropdown-item {% if active_settings_section == 'locking' %}active{% endif %}" href="{% url 'attendance:settings_section' 'locking' %}">Record Locking</a>
-              <a class="dropdown-item {% if active_settings_section == 'reports' %}active{% endif %}" href="{% url 'attendance:settings_section' 'reports' %}">Monthly Reports</a>
+              <a class="dropdown-item {% if active_settings_section == 'settings' %}active{% endif %}" href="{% url 'attendance:settings' %}">Attendance Settings</a>
+              <a class="dropdown-item {% if active_settings_section == 'templates' %}active{% endif %}" href="{% url 'attendance:settings_templates' %}">Message Templates</a>
             </div>
           </li>
       </div>

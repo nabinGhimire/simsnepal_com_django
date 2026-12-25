@@ -32,7 +32,8 @@ def make_attendance_settings(**overrides):
         'notify_push': False,
         'notify_student_channel': False,
         'notify_student_group': False,
-        'consecutive_absence_threshold': 3,
+        'daily_absence_template': None,
+        'daily_absence_template_id': None,
         'consecutive_absence_template': None,
         'consecutive_absence_template_id': None,
     }
@@ -66,6 +67,7 @@ class AttendanceNotificationTests(SimpleTestCase):
     def test_consecutive_template_substitutes_student_and_streak_length(self):
         settings_obj = make_attendance_settings(
             consecutive_absence_template=SimpleNamespace(
+                template_type='consecutive_absence',
                 message_template='{{students_name}}: {{absent_days}}',
             ),
         )
@@ -85,9 +87,14 @@ class AttendanceNotificationTests(SimpleTestCase):
 
         self.assertEqual(message, 'Student One: 4')
 
-    def test_consecutive_template_is_not_used_for_informed_absence(self):
+    def test_daily_template_is_used_for_informed_absence(self):
         settings_obj = make_attendance_settings(
+            daily_absence_template=SimpleNamespace(
+                template_type='daily_absence',
+                message_template='{{student_name}} is absent',
+            ),
             consecutive_absence_template=SimpleNamespace(
+                template_type='consecutive_absence',
                 message_template='{{students_name}}: {{absent_days}}',
             ),
         )
@@ -106,23 +113,47 @@ class AttendanceNotificationTests(SimpleTestCase):
             4,
         )
 
-        self.assertIn('Status: Absent', message)
-        self.assertNotIn('Student One: 4', message)
+        self.assertEqual(message, 'Student One is absent')
 
     def test_template_requires_supported_student_and_day_placeholders(self):
         self.assertIsNone(validate_absence_template(
-            '{{students_name}} {{absent_days}}',
+            '{{student_name}} {{attendance_date}}',
+            'daily_absence',
         ))
         self.assertIn(
             'must include',
-            validate_absence_template('{{students_name}}'),
+            validate_absence_template('{{student_name}}', 'consecutive_absence'),
         )
         self.assertIn(
             'Unsupported',
             validate_absence_template(
-                '{{students_name}} {{absent_days}} {{unknown}}',
+                '{{student_name}} {{absent_days}} {{unknown}}',
+                'consecutive_absence',
             ),
         )
+
+    def test_daily_template_substitutes_name_and_bs_date(self):
+        settings_obj = make_attendance_settings(
+            daily_absence_template=SimpleNamespace(
+                template_type='daily_absence',
+                message_template='{{student_name}} absent on {{attendance_date}}',
+            ),
+        )
+        attendance = SimpleNamespace(
+            is_present=False,
+            reg_no=SimpleNamespace(name='Student One'),
+        )
+
+        message = _attendance_message(
+            attendance,
+            SimpleNamespace(grade_name='Five'),
+            SimpleNamespace(section='A'),
+            '2083-01-01',
+            settings_obj,
+            1,
+        )
+
+        self.assertEqual(message, 'Student One absent on 2083-01-01')
 
     def test_class_group_setting_dispatches_and_logs_a_message(self):
         settings_obj = make_attendance_settings(
@@ -237,19 +268,23 @@ class AttendanceNotificationTests(SimpleTestCase):
         create_log.assert_called_once()
 
 
-class AttendanceSettingsSectionTests(SimpleTestCase):
-    def test_general_page_save_does_not_overwrite_other_settings(self):
+class AttendanceSettingsGroupTests(SimpleTestCase):
+    def test_general_group_save_does_not_overwrite_other_settings(self):
         school = SimpleNamespace(id=1)
         settings_obj = SimpleNamespace(
             consecutive_absence_template_id=2,
+            daily_absence_template_id=3,
             subject_conflict_rule='absent_wins',
             notify_sms=True,
             notify_on_absent=True,
             save=MagicMock(),
         )
         request = RequestFactory().post(
-            '/attendance/settings/general/',
-            {'subject_conflict_rule': 'present_wins'},
+            '/attendance/settings/',
+            {
+                'settings_group': 'general',
+                'subject_conflict_rule': 'present_wins',
+            },
         )
         request.user = SimpleNamespace(is_authenticated=True)
 
@@ -269,10 +304,10 @@ class AttendanceSettingsSectionTests(SimpleTestCase):
             grades = grade_filter.return_value.select_related.return_value.order_by.return_value
             grades.values_list.return_value.distinct.return_value = []
 
-            response = attendance_settings_view(request, 'general')
+            response = attendance_settings_view(request)
 
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, '/attendance/settings/general/')
+        self.assertEqual(response.url, '/attendance/settings/')
         self.assertEqual(settings_obj.subject_conflict_rule, 'present_wins')
         self.assertTrue(settings_obj.notify_sms)
         self.assertTrue(settings_obj.notify_on_absent)

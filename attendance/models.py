@@ -5,9 +5,14 @@ from nepali_datetime_field.models import NepaliDateField
 
 DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE = (
     "अदरणीय अभिभावक ज्यू,\n\n"
-    "{{students_name}} विगत {{absent_days}} दिनदेखि बिना जानकारी "
+    "{{student_name}} विगत {{absent_days}} दिनदेखि बिना जानकारी "
     "विद्यालयमा अनुपस्थित छन्/छिन् ।\n\n"
     "कृपया विद्यालय प्रशासनमा सम्पर्क गर्नुहुन अनुरोध गर्दछौं ।"
+)
+DEFAULT_DAILY_ABSENCE_TEMPLATE = (
+    "अदरणीय अभिभावक ज्यू,\n\n"
+    "{{student_name}} आज विद्यालयमा अनुपस्थित छन्/छिन् ।\n\n"
+    "धन्यवाद ।"
 )
 
 
@@ -55,12 +60,24 @@ class AttendanceAuditLog(models.Model):
 
 
 class AttendanceMessageTemplate(models.Model):
+    DAILY_ABSENCE = 'daily_absence'
+    CONSECUTIVE_ABSENCE = 'consecutive_absence'
+    TEMPLATE_TYPE_CHOICES = [
+        (DAILY_ABSENCE, 'Daily absence'),
+        (CONSECUTIVE_ABSENCE, 'Consecutive absence'),
+    ]
+
     school = models.ForeignKey(
         SchoolBranch,
         on_delete=models.CASCADE,
         related_name='attendance_message_templates',
     )
     name = models.CharField(max_length=120)
+    template_type = models.CharField(
+        max_length=24,
+        choices=TEMPLATE_TYPE_CHOICES,
+        default=CONSECUTIVE_ABSENCE,
+    )
     message_template = models.TextField()
     created_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True,
@@ -89,6 +106,13 @@ class AttendanceSettings(models.Model):
     school = models.OneToOneField(
         SchoolBranch, on_delete=models.CASCADE,
         related_name='attendance_settings'
+    )
+    daily_absence_template = models.ForeignKey(
+        AttendanceMessageTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='selected_for_daily_absence',
     )
     consecutive_absence_template = models.ForeignKey(
         AttendanceMessageTemplate,

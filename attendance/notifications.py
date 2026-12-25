@@ -7,10 +7,12 @@ from sms.models import (
 
 logger = logging.getLogger(__name__)
 _PLACEHOLDER_PATTERN = re.compile(r'\{\{\s*([a-z_]+)\s*\}\}')
-_SUPPORTED_PLACEHOLDERS = {'students_name', 'absent_days'}
+_SUPPORTED_PLACEHOLDERS = {
+    'student_name', 'students_name', 'absent_days', 'attendance_date',
+}
 
 
-def validate_absence_template(message_template):
+def validate_absence_template(message_template, template_type):
     if not message_template or not message_template.strip():
         return 'Message template cannot be empty.'
 
@@ -21,9 +23,13 @@ def validate_absence_template(message_template):
     unsupported = set(placeholders) - _SUPPORTED_PLACEHOLDERS
     if unsupported:
         return f"Unsupported template placeholder(s): {', '.join(sorted(unsupported))}."
-    missing = _SUPPORTED_PLACEHOLDERS - set(placeholders)
-    if missing:
-        return f"Template must include: {', '.join(sorted(missing))}."
+    if not {'student_name', 'students_name'}.intersection(placeholders):
+        return 'Template must include {{student_name}}.'
+    if (
+        template_type == 'consecutive_absence'
+        and 'absent_days' not in placeholders
+    ):
+        return 'Consecutive-absence templates must include {{absent_days}}.'
     return None
 
 
@@ -123,21 +129,38 @@ def _should_notify(settings_obj, event):
 
 def _attendance_message(
         attendance, grade, section, nepali_date, settings_obj, absent_days):
-    if (
-        not attendance.is_present
-        and not getattr(attendance, 'absent_informed', False)
-    ):
-        template = getattr(settings_obj, 'consecutive_absence_template', None)
+    if not attendance.is_present:
+        daily_template = getattr(settings_obj, 'daily_absence_template', None)
+        consecutive_template = getattr(
+            settings_obj, 'consecutive_absence_template', None,
+        )
         threshold = max(1, settings_obj.consecutive_absence_threshold)
-        if template and absent_days >= threshold:
-            validation_error = validate_absence_template(template.message_template)
+        is_unreported = not getattr(attendance, 'absent_informed', False)
+        template = (
+            consecutive_template
+            if is_unreported and absent_days >= threshold
+            else daily_template
+        )
+        if template:
+            template_type = getattr(
+                template,
+                'template_type',
+                'consecutive_absence' if template is consecutive_template else 'daily_absence',
+            )
+            validation_error = validate_absence_template(
+                template.message_template, template_type,
+            )
             if validation_error:
                 raise ValueError(validation_error)
+            student_name = attendance.reg_no.name
+            replacements = {
+                'student_name': student_name,
+                'students_name': student_name,
+                'absent_days': str(absent_days),
+                'attendance_date': nepali_date,
+            }
             return _PLACEHOLDER_PATTERN.sub(
-                lambda match: {
-                    'students_name': attendance.reg_no.name,
-                    'absent_days': str(absent_days),
-                }[match.group(1)],
+                lambda match: replacements[match.group(1)],
                 template.message_template,
             )
 
@@ -222,6 +245,8 @@ def send_teacher_attendance_notifications(
 
     use_absence_count = (
         settings_obj.notify_consecutive_only
+        or getattr(settings_obj, 'daily_absence_template_id', None)
+        or getattr(settings_obj, 'daily_absence_template', None)
         or getattr(settings_obj, 'consecutive_absence_template_id', None)
         or getattr(settings_obj, 'consecutive_absence_template', None)
     )
@@ -350,7 +375,10 @@ def send_teacher_attendance_notifications(
                 if (
                     absent_days is None
                     and not attendance.is_present
-                    and getattr(settings_obj, 'consecutive_absence_template', None)
+                    and (
+                        getattr(settings_obj, 'daily_absence_template', None)
+                        or getattr(settings_obj, 'consecutive_absence_template', None)
+                    )
                 ):
                     absent_days = _consecutive_absence_days_for_events(
                         [event], school, session,
@@ -366,7 +394,7 @@ def send_teacher_attendance_notifications(
             except ValueError as error:
                 failed += 1
                 warnings.append(
-                    f"Invalid consecutive-absence template for {student.name}: {error}"
+                    f"Invalid attendance message template for {student.name}: {error}"
                 )
                 continue
             message_id = send_message_to_thread(
