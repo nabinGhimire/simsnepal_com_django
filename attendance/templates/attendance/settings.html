@@ -192,6 +192,88 @@
   {% endfor %}
 {% endif %}
 
+<div class="settings-section" id="template-manager">
+  <div class="settings-section-header">
+    <div class="section-icon" style="background:#ede7f6;">
+      <i class="fa-solid fa-message" style="color:#7b1fa2;"></i>
+    </div>
+    <div>
+      <h6>Consecutive Absence Message Templates</h6>
+      <p>Create school-specific messages and select the active template below</p>
+    </div>
+  </div>
+  <div class="settings-body">
+    <p class="mb-2" style="font-size:0.74rem;color:#6c757d;">
+      Available placeholders: <code>&#123;&#123;students_name&#125;&#125;</code> and <code>&#123;&#123;absent_days&#125;&#125;</code>.
+      Both are required. The selected template is sent to the student's parent group after the configured absence threshold.
+    </p>
+    <form method="POST" class="mb-3">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_message_template">
+      {% if editing_template %}
+      <input type="hidden" name="template_id" value="{{ editing_template.pk }}">
+      {% endif %}
+      <div class="row g-2">
+        <div class="col-md-4">
+          <label for="template-name" class="form-label mb-1" style="font-size:0.75rem;font-weight:600;">Template name</label>
+          <input id="template-name" name="template_name" required maxlength="120"
+                 class="form-control form-control-sm"
+                 value="{{ editing_template.name|default:'' }}">
+        </div>
+        <div class="col-md-8">
+          <label for="template-message" class="form-label mb-1" style="font-size:0.75rem;font-weight:600;">Message</label>
+          <textarea id="template-message" name="message_template" required rows="4"
+                    class="form-control form-control-sm">{% if editing_template %}{{ editing_template.message_template }}{% else %}{{ default_template_text }}{% endif %}</textarea>
+        </div>
+        <div class="col-12 d-flex gap-2">
+          <button type="submit" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-floppy-disk me-1"></i>
+            {% if editing_template %}Update Template{% else %}Add Template{% endif %}
+          </button>
+          {% if editing_template %}
+          <a href="{% url 'attendance:settings' %}#template-manager" class="btn btn-outline-secondary btn-sm">Cancel</a>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0" style="font-size:0.75rem;">
+        <thead>
+          <tr>
+            <th>Template</th>
+            <th>Message preview</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for template in attendance_templates %}
+          <tr>
+            <td class="fw-semibold">{{ template.name }}</td>
+            <td style="white-space:pre-wrap;">{{ template.message_template|truncatechars:150 }}</td>
+            <td class="text-end text-nowrap">
+              <a href="{% url 'attendance:settings' %}?edit_template={{ template.pk }}#template-manager"
+                 class="btn btn-outline-primary btn-sm">Edit</a>
+              {% if template.name != 'Default consecutive absence alert' %}
+              <form method="POST" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="delete_message_template">
+                <input type="hidden" name="template_id" value="{{ template.pk }}">
+                <button type="submit" class="btn btn-outline-danger btn-sm"
+                        onclick="return confirm('Delete this attendance message template?')">Delete</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="3" class="text-muted text-center">No message templates found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
 <form method="POST">
   {% csrf_token %}
 
@@ -324,6 +406,23 @@
                    style="width:60px;font-size:0.78rem;text-align:center;">
             <span style="font-size:0.72rem;color:#6c757d;">days</span>
           </div>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          Consecutive absence message
+          <small>Used for unreported absences once the student's streak reaches the threshold above. Class-group alerts stay generic.</small>
+        </div>
+        <div class="setting-control">
+          <select name="consecutive_absence_template" class="form-select form-select-sm" required>
+            {% for template in attendance_templates %}
+            <option value="{{ template.pk }}"
+                    {% if settings.consecutive_absence_template_id == template.pk %}selected{% endif %}>
+              {{ template.name }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
       </div>
 

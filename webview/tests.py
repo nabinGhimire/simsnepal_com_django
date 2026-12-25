@@ -6,11 +6,234 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase
 
 from sms.models import ResultManagement
+from attendance.notifications import (
+    _attendance_message,
+    _should_notify,
+    send_teacher_attendance_notifications,
+    validate_absence_template,
+)
 from .views import (
     _is_parent_term_published,
     _parse_marks_input,
     parent_result_detail,
 )
+
+
+def make_attendance_settings(**overrides):
+    values = {
+        'notify_on_absent': False,
+        'notify_on_late_absence': False,
+        'notify_on_manual_change': False,
+        'notify_consecutive_only': False,
+        'consecutive_absence_threshold': 3,
+        'notify_sms': False,
+        'notify_class_group': False,
+        'notify_push': False,
+        'notify_student_channel': False,
+        'notify_student_group': False,
+        'consecutive_absence_threshold': 3,
+        'consecutive_absence_template': None,
+        'consecutive_absence_template_id': None,
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+class AttendanceNotificationTests(SimpleTestCase):
+    def setUp(self):
+        self.attendance = SimpleNamespace(is_present=False)
+
+    def test_initial_absence_uses_absent_trigger(self):
+        self.assertTrue(_should_notify(
+            make_attendance_settings(notify_on_absent=True),
+            {'attendance': self.attendance, 'previous_status': None},
+        ))
+
+    def test_existing_absence_does_not_send_duplicate_alert(self):
+        self.assertFalse(_should_notify(
+            make_attendance_settings(notify_on_absent=True),
+            {'attendance': self.attendance, 'previous_status': False},
+        ))
+
+    def test_present_to_absent_uses_late_absence_trigger(self):
+        event = {'attendance': self.attendance, 'previous_status': True}
+        self.assertFalse(_should_notify(make_attendance_settings(notify_on_absent=True), event))
+        self.assertTrue(_should_notify(
+            make_attendance_settings(notify_on_late_absence=True), event,
+        ))
+
+    def test_consecutive_template_substitutes_student_and_streak_length(self):
+        settings_obj = make_attendance_settings(
+            consecutive_absence_template=SimpleNamespace(
+                message_template='{{students_name}}: {{absent_days}}',
+            ),
+        )
+        attendance = SimpleNamespace(
+            is_present=False,
+            reg_no=SimpleNamespace(name='Student One'),
+        )
+
+        message = _attendance_message(
+            attendance,
+            SimpleNamespace(grade_name='Five'),
+            SimpleNamespace(section='A'),
+            '2083-01-01',
+            settings_obj,
+            4,
+        )
+
+        self.assertEqual(message, 'Student One: 4')
+
+    def test_consecutive_template_is_not_used_for_informed_absence(self):
+        settings_obj = make_attendance_settings(
+            consecutive_absence_template=SimpleNamespace(
+                message_template='{{students_name}}: {{absent_days}}',
+            ),
+        )
+        attendance = SimpleNamespace(
+            is_present=False,
+            absent_informed=True,
+            reg_no=SimpleNamespace(name='Student One'),
+        )
+
+        message = _attendance_message(
+            attendance,
+            SimpleNamespace(grade_name='Five'),
+            SimpleNamespace(section='A'),
+            '2083-01-01',
+            settings_obj,
+            4,
+        )
+
+        self.assertIn('Status: Absent', message)
+        self.assertNotIn('Student One: 4', message)
+
+    def test_template_requires_supported_student_and_day_placeholders(self):
+        self.assertIsNone(validate_absence_template(
+            '{{students_name}} {{absent_days}}',
+        ))
+        self.assertIn(
+            'must include',
+            validate_absence_template('{{students_name}}'),
+        )
+        self.assertIn(
+            'Unsupported',
+            validate_absence_template(
+                '{{students_name}} {{absent_days}} {{unknown}}',
+            ),
+        )
+
+    def test_class_group_setting_dispatches_and_logs_a_message(self):
+        settings_obj = make_attendance_settings(
+            notify_on_absent=True,
+            notify_class_group=True,
+        )
+        school = SimpleNamespace(id=1)
+        session = SimpleNamespace(id=2)
+        grade = SimpleNamespace(grade_name='Five')
+        section = SimpleNamespace(section='A')
+        teacher = SimpleNamespace()
+        student = SimpleNamespace(name='Student One')
+        attendance = SimpleNamespace(is_present=False, reg_no=student)
+        group = SimpleNamespace(external_id='group-123', name='Five-A')
+
+        with patch(
+            'attendance.models.AttendanceSettings.objects.filter'
+        ) as settings_filter, patch(
+            'attendance.notifications.Group.objects.filter'
+        ) as group_filter, patch(
+            'sms.hamro.send_message_to_thread', return_value='message-123'
+        ) as send_message, patch(
+            'attendance.notifications.BroadcastMessage.objects.create'
+        ) as create_log:
+            settings_filter.return_value.first.return_value = settings_obj
+            group_filter.return_value.first.return_value = group
+
+            result = send_teacher_attendance_notifications(
+                school,
+                session,
+                grade,
+                section,
+                teacher,
+                '2083-01-01',
+                [{'attendance': attendance, 'previous_status': None}],
+            )
+
+        self.assertEqual(result['sent'], 1)
+        self.assertEqual(result['failed'], 0)
+        send_message.assert_called_once()
+        create_log.assert_called_once()
+
+    def test_push_setting_sends_to_the_student_parent_group(self):
+        settings_obj = make_attendance_settings(
+            notify_on_absent=True,
+            notify_push=True,
+            consecutive_absence_template=SimpleNamespace(
+                message_template='{{students_name}} विगत {{absent_days}} दिनदेखि अनुपस्थित छन्/छिन् ।',
+            ),
+            consecutive_absence_template_id=1,
+        )
+        school = SimpleNamespace(id=1)
+        session = SimpleNamespace(id=2)
+        grade = SimpleNamespace(grade_name='Five')
+        section = SimpleNamespace(section='A')
+        teacher = SimpleNamespace()
+        student = SimpleNamespace(
+            pk=4,
+            reg_no='1234',
+            name='Student One',
+        )
+        attendance = SimpleNamespace(
+            is_present=False,
+            reg_no=student,
+            reg_no_id=student.reg_no,
+        )
+        group = SimpleNamespace(external_id='parent-group-123', is_broadcast=False)
+
+        with patch(
+            'attendance.models.AttendanceSettings.objects.filter'
+        ) as settings_filter, patch(
+            'attendance.notifications._parent_platform_ids',
+            return_value={student.pk: {'parent-user-123'}},
+        ), patch(
+            'attendance.notifications._consecutive_absence_days_for_events',
+            return_value={student.reg_no: 5},
+        ), patch(
+            'attendance.notifications.StudentParentGroup.objects.select_related'
+        ) as select_related, patch(
+            'sms.hamro.ensure_student_parent_group', return_value=group,
+        ) as ensure_group, patch(
+            'sms.hamro.add_user_to_group', return_value=True,
+        ) as add_user, patch(
+            'sms.hamro.send_message_to_thread', return_value='message-123',
+        ) as send_message, patch(
+            'attendance.notifications.StudentParentGroup.objects.update_or_create'
+        ) as create_group_link, patch(
+            'attendance.notifications.ParentMessageLog.objects.create'
+        ) as create_log:
+            settings_filter.return_value.first.return_value = settings_obj
+            select_related.return_value.filter.return_value.first.return_value = None
+
+            result = send_teacher_attendance_notifications(
+                school,
+                session,
+                grade,
+                section,
+                teacher,
+                '2083-01-01',
+                [{'attendance': attendance, 'previous_status': None}],
+            )
+
+        self.assertEqual(result['sent'], 1)
+        self.assertEqual(result['failed'], 0)
+        ensure_group.assert_called_once()
+        create_group_link.assert_called_once()
+        add_user.assert_called_once_with(
+            'parent-user-123', 'parent-group-123', school=school,
+        )
+        send_message.assert_called_once()
+        self.assertIn('Student One विगत 5 दिनदेखि अनुपस्थित छन्/छिन्', send_message.call_args.args[1])
+        create_log.assert_called_once()
 
 
 class TeacherMarksInputTests(SimpleTestCase):

@@ -14,7 +14,13 @@ from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from openpyxl.utils import get_column_letter
 
 from sms.models import Student, SchoolGrade, Section, StudentSession, Subject, SchoolBranch, EduSession, BranchUser, GradeLevel
-from .models import DailyAttendance, AttendanceAuditLog
+from .models import (
+    AttendanceMessageTemplate,
+    AttendanceSettings,
+    DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE,
+    DailyAttendance,
+    AttendanceAuditLog,
+)
 from patro.models import CalendarEvent, CalendarEventScope
 from patro import services as patro_services
 import nepali_datetime
@@ -1924,7 +1930,6 @@ def attendance_settings(request):
     Per-school attendance configuration page.
     Creates the settings record on first visit (get_or_create).
     """
-    from attendance.models import AttendanceSettings
     from sms.models import SchoolGrade, GradeLevel
 
     school = get_current_school(request)
@@ -1943,8 +1948,77 @@ def attendance_settings(request):
         return redirect('attendance:dashboard')
 
     settings_obj, _ = AttendanceSettings.objects.get_or_create(school=school)
+    default_template, _ = AttendanceMessageTemplate.objects.get_or_create(
+        school=school,
+        name='Default consecutive absence alert',
+        defaults={
+            'message_template': DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE,
+            'created_by': request.user,
+        },
+    )
+    if not settings_obj.consecutive_absence_template_id:
+        settings_obj.consecutive_absence_template = default_template
+        settings_obj.save(update_fields=['consecutive_absence_template', 'updated_at'])
 
     if request.method == 'POST':
+        action = request.POST.get('action', 'save_settings')
+        if action in ('save_message_template', 'delete_message_template'):
+            template_id = request.POST.get('template_id', '').strip()
+            template = None
+            if template_id:
+                try:
+                    template_pk = int(template_id)
+                except ValueError:
+                    template_pk = None
+                if template_pk:
+                    template = AttendanceMessageTemplate.objects.filter(
+                        pk=template_pk, school=school,
+                    ).first()
+                if not template:
+                    messages.error(request, 'The selected attendance message template was not found.')
+                    return redirect('attendance:settings')
+
+            if action == 'delete_message_template':
+                if not template:
+                    messages.error(request, 'Select a valid attendance message template to delete.')
+                    return redirect('attendance:settings')
+                if template.name == 'Default consecutive absence alert':
+                    messages.error(request, 'The default template cannot be deleted; you can edit it instead.')
+                    return redirect('attendance:settings')
+                template.delete()
+                messages.success(request, 'Attendance message template deleted.')
+                return redirect('attendance:settings')
+
+            name = request.POST.get('template_name', '').strip()
+            message_template = request.POST.get('message_template', '').strip()
+            from attendance.notifications import validate_absence_template
+
+            validation_error = validate_absence_template(message_template)
+            if not name or len(name) > 120:
+                validation_error = 'Enter a template name of 1 to 120 characters.'
+            if validation_error:
+                messages.error(request, validation_error)
+                return redirect('attendance:settings')
+
+            duplicate_name = AttendanceMessageTemplate.objects.filter(
+                school=school, name=name,
+            )
+            if template:
+                duplicate_name = duplicate_name.exclude(pk=template.pk)
+            if duplicate_name.exists():
+                messages.error(request, 'A template with this name already exists.')
+                return redirect('attendance:settings')
+
+            if not template:
+                template = AttendanceMessageTemplate(school=school)
+            template.name = name
+            template.message_template = message_template
+            if not template.created_by_id:
+                template.created_by = request.user
+            template.save()
+            messages.success(request, 'Attendance message template saved.')
+            return redirect('attendance:settings')
+
         # Group 1 — subject conflict
         settings_obj.subject_conflict_rule = request.POST.get('subject_conflict_rule', 'absent_wins')
 
@@ -1962,6 +2036,21 @@ def attendance_settings(request):
         settings_obj.consecutive_absence_threshold = int(request.POST.get('consecutive_absence_threshold') or 3)
         settings_obj.notify_on_late_absence    = request.POST.get('notify_on_late_absence') == 'on'
         settings_obj.notify_on_manual_change   = request.POST.get('notify_on_manual_change') == 'on'
+        selected_template_id = request.POST.get('consecutive_absence_template', '').strip()
+        try:
+            selected_template_pk = int(selected_template_id)
+        except ValueError:
+            selected_template_pk = None
+        selected_template = None
+        if selected_template_pk:
+            selected_template = AttendanceMessageTemplate.objects.filter(
+                school=school,
+                pk=selected_template_pk,
+            ).first()
+        if not selected_template:
+            messages.error(request, 'Select a valid consecutive-absence message template.')
+            return redirect('attendance:settings')
+        settings_obj.consecutive_absence_template = selected_template
 
         # Group 4 — monthly report
         settings_obj.send_monthly_report = request.POST.get('send_monthly_report') == 'on'
@@ -1977,8 +2066,17 @@ def attendance_settings(request):
         messages.success(request, 'Attendance settings saved successfully.')
         return redirect('attendance:settings')
 
+    templates = AttendanceMessageTemplate.objects.filter(school=school)
+    editing_template = None
+    editing_template_id = request.GET.get('edit_template')
+    if editing_template_id and editing_template_id.isdigit():
+        editing_template = templates.filter(pk=editing_template_id).first()
+
     context = {
         'settings': settings_obj,
+        'attendance_templates': templates,
+        'editing_template': editing_template,
+        'default_template_text': DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE,
         'conflict_choices': AttendanceSettings.CONFLICT_CHOICES,
         'nav_grades': grades,
         'nav_grade_levels': nav_grade_levels,

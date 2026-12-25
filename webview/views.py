@@ -1453,6 +1453,7 @@ def teacher_attendance(request):
             if action == "save_attendance":
                 saved = 0
                 changed = 0
+                notification_events = []
                 g_id, s_id = selected_key
                 for ss in students_by_class.get(selected_key, []):
                     reg_no = ss.student.reg_no
@@ -1484,6 +1485,11 @@ def teacher_attendance(request):
                         }
                     )
 
+                    notification_events.append({
+                        'attendance': rec,
+                        'previous_status': existing.is_present if existing else None,
+                    })
+
                     if not created and existing:
                         if existing.is_present != is_present or existing.remarks != remarks or existing.absent_informed != informed:
                             AttendanceAuditLog.objects.create(
@@ -1501,6 +1507,29 @@ def teacher_attendance(request):
                     f"Attendance saved for {saved} students"
                     + (f" ({changed} updated)." if changed else ".")
                 )
+                if notification_events:
+                    from attendance.notifications import send_teacher_attendance_notifications
+
+                    notification_result = send_teacher_attendance_notifications(
+                        selected_school,
+                        current_session,
+                        selected_grade,
+                        selected_section,
+                        user,
+                        selected_date_display,
+                        notification_events,
+                    )
+                    if notification_result['sent']:
+                        message += (
+                            f" {notification_result['sent']} attendance notification(s) sent."
+                        )
+                    if notification_result['failed']:
+                        message += (
+                            f" {notification_result['failed']} notification(s) could not be delivered."
+                        )
+                    if notification_result['warnings']:
+                        message += " " + " ".join(notification_result['warnings'])
+
                 return render(request, "webview/teacher_attendance.html", {
                     'is_admin': is_admin,
                     'selected_school': selected_school,

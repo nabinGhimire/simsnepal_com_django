@@ -3,6 +3,14 @@ from django.contrib.auth.models import User
 from sms.models import Student, SchoolGrade, EduSession, Section, SchoolBranch, Subject
 from nepali_datetime_field.models import NepaliDateField
 
+DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE = (
+    "अदरणीय अभिभावक ज्यू,\n\n"
+    "{{students_name}} विगत {{absent_days}} दिनदेखि बिना जानकारी "
+    "विद्यालयमा अनुपस्थित छन्/छिन् ।\n\n"
+    "कृपया विद्यालय प्रशासनमा सम्पर्क गर्नुहुन अनुरोध गर्दछौं ।"
+)
+
+
 class DailyAttendance(models.Model):
     reg_no = models.ForeignKey(Student, to_field='reg_no', db_column='reg_no', on_delete=models.CASCADE)
     school = models.ForeignKey(SchoolBranch, on_delete=models.CASCADE)
@@ -46,6 +54,28 @@ class AttendanceAuditLog(models.Model):
         return f"Audit: {self.attendance.reg_no} changed by {self.updated_by} on {self.created_at}"
 
 
+class AttendanceMessageTemplate(models.Model):
+    school = models.ForeignKey(
+        SchoolBranch,
+        on_delete=models.CASCADE,
+        related_name='attendance_message_templates',
+    )
+    name = models.CharField(max_length=120)
+    message_template = models.TextField()
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['name']
+        unique_together = [('school', 'name')]
+
+    def __str__(self):
+        return f"{self.name} — {self.school}"
+
+
 class AttendanceSettings(models.Model):
     """Per-school attendance configuration."""
 
@@ -59,6 +89,13 @@ class AttendanceSettings(models.Model):
     school = models.OneToOneField(
         SchoolBranch, on_delete=models.CASCADE,
         related_name='attendance_settings'
+    )
+    consecutive_absence_template = models.ForeignKey(
+        AttendanceMessageTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='selected_by_settings',
     )
 
     # ── Group 1: Subject conflict rule ──────────────────────────────────────
