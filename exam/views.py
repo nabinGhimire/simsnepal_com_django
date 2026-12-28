@@ -1167,8 +1167,8 @@ def printmarksform(request):
 
     if request.method == 'POST':
         term_id = request.POST.get('term')
-        grade_id = request.POST.get('grade2')
-        section_id = request.POST.get('section2')
+        grade_id = request.POST.get('grade')
+        section_id = request.POST.get('section')
 
         try:
             term_exam = SchoolTerm.objects.get(id=term_id)
@@ -1191,13 +1191,13 @@ def printmarksform(request):
             'section': section,
             'this_year': current_session.year if current_session else '',
         })
-        return render(request, 'exam/printmarksform.html', ctx)
+        return render(request, 'exam/printmarksform_detail.html', ctx)
 
     exam_types = SchoolTerm.objects.filter(school=school, active=True)
     grades = SchoolGrade.objects.filter(school=school, active=True).order_by('grade_weight')
     section_list = {}
     for g in grades:
-        section_list[str(g.id)] = {str(s.id): s.section for s in Section.objects.filter(grade=g)}
+        section_list[str(g.id)] = {str(s.id): s.section for s in Section.objects.filter(grade=g, session=current_session)}
 
     ctx = _nav_context(request)
     ctx.update({
