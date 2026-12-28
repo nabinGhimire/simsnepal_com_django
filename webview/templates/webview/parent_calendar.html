@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>School Calendar - Parent Portal</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta17/dist/css/tabler.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.36.0/tabler-icons.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {font-family: 'Inter', sans-serif; background: #f4f7f6; color: #2c3e50; -webkit-tap-highlight-color: transparent;}
+    .header-bar {background: linear-gradient(135deg, #008877, #00a890); color: #fff; padding: 18px 16px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; box-shadow: 0 4px 15px rgba(0,136,119,.18);}
+    .filter-card {background: #fff; border: 0; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); padding: 12px; margin-top: 12px;}
+    .month-nav {display: flex; align-items: center; justify-content: space-between; background: #e6f3f2; border-radius: 10px; padding: 6px 8px;}
+    .month-nav a {color: #008877; text-decoration: none; font-weight: 600; font-size: .8rem; padding: 4px 10px; border-radius: 8px;}
+    .month-nav a:hover {background: #d6ece9;}
+    .month-nav .month-label {font-size: .9rem; font-weight: 700; color: #00776a;}
+    .calendar-block {background: #fff; border: 0; border-radius: 16px; box-shadow: 0 3px 14px rgba(0,0,0,.05); margin-top: 12px; padding: 14px;}
+    .school-heading {font-size: .85rem; font-weight: 700; color: #00776a; margin: 18px 2px 2px; display: flex; align-items: center;}
+    .calendar-title {font-size: .7rem; font-weight: 700; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 10px;}
+    .days-grid {display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px;}
+    .day-head {font-size: .62rem; text-align: center; color: #6c757d; font-weight: 700; text-transform: uppercase; letter-spacing: .02em; padding-bottom: 2px;}
+    .day-cell {position: relative; display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 4px 0; border-radius: 8px; font-size: .78rem; font-weight: 600; background: #fff; border: 1px solid #e7efed; color: #adb5bd;}
+    .day-cell.empty {background: transparent; border-color: transparent;}
+    .day-cell.has-event {background: #e6f3f2; border-color: #b7dcd6; color: #00776a;}
+    .day-cell.holiday {background: #fff3cd; border-color: #f6dfae; color: #5a4b00;}
+    .day-cell.today {outline: 2px solid #008877; outline-offset: 1px;}
+    .day-cell .dot {position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: #008877;}
+    .day-cell.holiday .dot {background: #b45309;}
+    .legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: .7rem; color: #6c757d;}
+    .legend span {display: inline-flex; align-items: center; gap: 5px;}
+    .legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+    .event-card {background: #fff; border: 0; border-radius: 16px; box-shadow: 0 3px 14px rgba(0,0,0,.05); margin-top: 12px; padding: 14px 16px;}
+    .event-top {display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;}
+    .event-title {font-size: .98rem; font-weight: 700; margin: 0; color: #1f2937;}
+    .event-desc {font-size: .84rem; color: #5b6b73; margin-top: 6px; line-height: 1.5;}
+    .event-meta {font-size: .74rem; color: #6c757d; margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 14px;}
+    .event-meta .primary-date {font-weight: 700; color: #00776a;}
+    .type-badge {display: inline-block; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #008877; background: #e6f3f2; padding: 4px 9px; border-radius: 8px; white-space: nowrap;}
+    .type-badge.holiday {color: #b45309; background: #fff3cd;}
+    .empty-state {text-align: center; padding: 22px 16px; color: #6c757d; background: #fff; border-radius: 16px; margin-top: 12px; box-shadow: 0 3px 14px rgba(0,0,0,.05);}
+    .empty-state i {font-size: 2rem; display: block; margin-bottom: 6px;}
+  </style>
+</head>
+<body>
+
+  <div class="header-bar">
+    <div class="d-flex justify-content-between align-items-center">
+      <div><h4 class="mb-0 fw-bold">School Calendar</h4><small class="opacity-75">Hamro School Portal</small></div>
+      {% if parent_phone %}<span class="badge bg-white-lt text-dark px-2 py-1"><i class="ti ti-phone me-1"></i>{{ parent_phone }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="container-xl px-3 pb-4">
+    <div class="filter-card">
+      <div class="month-nav">
+        <a href="?month={{ prev_month }}&token={{ token }}"><i class="ti ti-chevron-left"></i> Prev</a>
+        <span class="month-label">{{ month_name }} {{ year_bs }}</span>
+        <a href="?month={{ next_month }}&token={{ token }}">Next <i class="ti ti-chevron-right"></i></a>
+      </div>
+    </div>
+
+    {% if school_calendars %}
+      {% for cal in school_calendars %}
+        <div class="school-heading"><i class="ti ti-building-school me-1"></i>{{ cal.school.name }}</div>
+
+        <div class="calendar-block">
+          <div class="calendar-title"><i class="ti ti-calendar-month me-1"></i>{{ month_name }} {{ year_bs }} (BS)</div>
+          <div class="days-grid">
+            {% for wd in weekday_names %}
+              <div class="day-head">{{ wd }}</div>
+            {% endfor %}
+            {% for _ in leading_blanks %}
+              <div class="day-cell empty"></div>
+            {% endfor %}
+            {% for d in cal.days_data %}
+              <div class="day-cell {% if d.is_holiday %}holiday{% elif d.has_event %}has-event{% endif %} {% if d.is_today %}today{% endif %}" title="{{ month_name }} {{ d.day }}">
+                {{ d.day }}
+                {% if d.has_event %}<span class="dot"></span>{% endif %}
+              </div>
+            {% endfor %}
+          </div>
+          <div class="legend">
+            <span><i style="background:#e6f3f2;border:1px solid #b7dcd6"></i>Event</span>
+            <span><i style="background:#fff3cd;border:1px solid #f6dfae"></i>Holiday</span>
+            <span><i style="background:#fff;border:2px solid #008877"></i>Today</span>
+          </div>
+        </div>
+
+        {% if cal.event_list %}
+          {% for ev in cal.event_list %}
+            <div class="event-card">
+              <div class="event-top">
+                <h3 class="event-title">{{ ev.title }}</h3>
+                <span class="type-badge {% if ev.is_holiday %}holiday{% endif %}">{{ ev.type }}</span>
+              </div>
+              {% if ev.description %}<div class="event-desc">{{ ev.description }}</div>{% endif %}
+              <div class="event-meta">
+                <span class="primary-date"><i class="ti ti-calendar-event me-1"></i>{{ ev.bs_date_label }} BS</span>
+                <span><i class="ti ti-clock me-1"></i>{{ ev.ad_date_label }}</span>
+                {% if ev.time_label %}<span><i class="ti ti-clock-hour-4 me-1"></i>{{ ev.time_label }}</span>{% endif %}
+                {% if ev.scope_label %}<span><i class="ti ti-users me-1"></i>{{ ev.scope_label }}</span>{% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state">
+            <i class="ti ti-calendar-off"></i>
+            No events for {{ month_name }} {{ year_bs }}.
+          </div>
+        {% endif %}
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <i class="ti ti-school-off"></i>
+        No school is linked to this account.
+      </div>
+    {% endif %}
+  </div>
+
+</body>
+</html>

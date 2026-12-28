@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Concerns &amp; Remarks - Parent Portal</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta17/dist/css/tabler.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.36.0/tabler-icons.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {font-family: 'Inter', sans-serif; background: #f4f7f6; color: #2c3e50; -webkit-tap-highlight-color: transparent;}
+    .header-bar {background: linear-gradient(135deg, #008877, #00a890); color: #fff; padding: 18px 16px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; box-shadow: 0 4px 15px rgba(0,136,119,.18);}
+    .student-card {background: #fff; border: 0; border-radius: 16px; box-shadow: 0 3px 14px rgba(0,0,0,.05); margin-top: 12px; overflow: hidden;}
+    .student-header {display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #fcfefe; border-bottom: 1px solid #eef3f2;}
+    .student-avatar {flex: 0 0 52px; width: 52px; height: 52px; border-radius: 50%; background: #008877; color: #fff; display: flex; align-items: center; justify-content: center; font-size: .95rem; font-weight: 700; overflow: hidden;}
+    .student-avatar img {width: 100%; height: 100%; object-fit: cover;}
+    .student-name {font-size: 1rem; font-weight: 700; margin: 0;}
+    .student-meta {font-size: .75rem; color: #6c757d; margin-top: 2px;}
+    .class-chip {display: inline-block; font-size: .7rem; font-weight: 600; color: #008877; background: #e6f3f2; padding: 3px 9px; border-radius: 999px; margin-top: 6px;}
+    .section-title {font-size: .7rem; font-weight: 700; color: #6c757d; text-transform: uppercase; letter-spacing: .04em; padding: 12px 16px 4px;}
+    .item {padding: 12px 16px; border-bottom: 1px dashed #eef3f2;}
+    .item:last-child {border-bottom: 0;}
+    .item-top {display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;}
+    .item-title {font-size: .92rem; font-weight: 700; margin: 0; color: #1f2937;}
+    .item-desc {font-size: .84rem; color: #5b6b73; margin-top: 6px; line-height: 1.5; word-break: break-word;}
+    .item-meta {font-size: .72rem; color: #8a97a0; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 12px;}
+    .badge-pill {display: inline-block; font-size: .68rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap;}
+    .badge-pill.low {color: #0f5132; background: #d1f5e0;}
+    .badge-pill.medium {color: #7a4b00; background: #fff0d1;}
+    .badge-pill.high {color: #842029; background: #fbdcdc;}
+    .badge-pill.open {color: #0b5ed7; background: #e2ecff;}
+    .badge-pill.in_progress, .badge-pill.awaiting_parent {color: #7a4b00; background: #fff0d1;}
+    .badge-pill.resolved {color: #0f5132; background: #d1f5e0;}
+    .badge-pill.closed, .badge-pill.dismissed {color: #495057; background: #e9ecef;}
+    .tag {display: inline-block; font-size: .68rem; font-weight: 600; color: #008877; background: #e6f3f2; padding: 2px 8px; border-radius: 6px;}
+    .comm {margin-top: 10px; padding-left: 12px; border-left: 2px solid #e7efed;}
+    .comm-item {font-size: .78rem; color: #5b6b73; padding: 4px 0;}
+    .comm-item .comm-meta {font-size: .68rem; color: #8a97a0;}
+    .empty-state {text-align: center; padding: 20px 16px; color: #6c757d;}
+    .empty-state i {font-size: 1.7rem; display: block; margin-bottom: 6px;}
+    .card-empty {background: #fff; border-radius: 16px; box-shadow: 0 3px 14px rgba(0,0,0,.05); margin-top: 12px;}
+  </style>
+</head>
+<body>
+
+  <div class="header-bar">
+    <div class="d-flex justify-content-between align-items-center">
+      <div><h4 class="mb-0 fw-bold">Concerns &amp; Remarks</h4><small class="opacity-75">Hamro School Portal</small></div>
+      {% if parent_phone %}<span class="badge bg-white-lt text-dark px-2 py-1"><i class="ti ti-phone me-1"></i>{{ parent_phone }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="container-xl px-3 pb-4">
+    {% if student_entries %}
+      {% for entry in student_entries %}
+        <div class="student-card">
+          <div class="student-header">
+            <div class="student-avatar">
+              {% with avatar=entry.student.get_avatar %}
+                {% if avatar and avatar.url %}
+                  <img src="{{ avatar.url }}" alt="{{ entry.student.name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='block';">
+                  <span style="display:none">{{ entry.student.name|slice:":2" }}</span>
+                {% else %}
+                  <span>{{ entry.student.name|slice:":2" }}</span>
+                {% endif %}
+              {% endwith %}
+            </div>
+            <div class="min-w-0">
+              <h3 class="student-name text-dark">{{ entry.student.name }}</h3>
+              {% if entry.student.school.name %}<div class="student-meta">{{ entry.student.school.name }}</div>{% endif %}
+              {% if entry.grade %}<span class="class-chip">Grade {{ entry.grade }}{% if entry.section %} &middot; Section {{ entry.section }}{% endif %}</span>{% endif %}
+            </div>
+          </div>
+
+          <div class="section-title"><i class="ti ti-alert-circle me-1"></i>Concerns</div>
+          {% if entry.concerns %}
+            {% for c in entry.concerns %}
+              <div class="item">
+                <div class="item-top">
+                  <h4 class="item-title">{{ c.title }}</h4>
+                  <span class="badge-pill {{ c.status_key }}">{{ c.status }}</span>
+                </div>
+                {% if c.description %}<div class="item-desc">{{ c.description }}</div>{% endif %}
+                <div class="item-meta">
+                  <span><span class="tag">{{ c.category }}</span></span>
+                  <span><i class="ti ti-calendar me-1"></i>{{ c.created_at|date:"d M Y" }}</span>
+                </div>
+                {% if c.communications %}
+                  <div class="comm">
+                    {% for comm in c.communications %}
+                      <div class="comm-item">
+                        <div>{{ comm.message }}</div>
+                        <div class="comm-meta">{{ comm.direction }} &middot; {{ comm.channel }} &middot; {{ comm.created_at|date:"d M Y" }}</div>
+                      </div>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="empty-state"><i class="ti ti-circle-check"></i>No concerns recorded.</div>
+          {% endif %}
+
+          <div class="section-title"><i class="ti ti-notes me-1"></i>Teacher Remarks</div>
+          {% if entry.remarks %}
+            {% for r in entry.remarks %}
+              <div class="item">
+                <div class="item-top">
+                  <h4 class="item-title">{{ r.category }}{% if r.subject %} &middot; {{ r.subject }}{% endif %}</h4>
+                  <span class="badge-pill {{ r.severity_key }}">{{ r.severity }}</span>
+                </div>
+                {% if r.reason %}<div class="item-desc">{{ r.reason }}</div>{% endif %}
+                {% if r.note %}<div class="item-desc">{{ r.note }}</div>{% endif %}
+                <div class="item-meta">
+                  <span><i class="ti ti-calendar me-1"></i>{{ r.date }} BS</span>
+                </div>
+              </div>
+            {% endfor %}
+          {% else %}
+            <div class="empty-state"><i class="ti ti-mood-smile"></i>No remarks for this student.</div>
+          {% endif %}
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="card-empty"><div class="empty-state"><i class="ti ti-users"></i>No student profiles are linked to this account.</div></div>
+    {% endif %}
+  </div>
+
+</body>
+</html>

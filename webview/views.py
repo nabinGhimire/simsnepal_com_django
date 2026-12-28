@@ -14,6 +14,8 @@ import logging
 from types import SimpleNamespace
 from sms.models import EduSession, SchoolBranch, SchoolGrade, Section, Subject, Student, StudentSession, Homework, MarkObtained, SchoolTerm, Teacher, TeacherSubjectAccess, BranchUser, LiveResult
 from grihakarya.models import HomeworkEntry, HomeworkEntryAuditLog, HomeworkTemplate
+from patro.models import CalendarEvent
+from concerns.models import Remark, Concern
 
 
 User = get_user_model()
@@ -1224,6 +1226,271 @@ def parent_attendance(request):
         'month_name': month_name,
     }
     return render(request, "webview/parent_attendance.html", context)
+
+
+# Audiences a parent should see on the shared school calendar (plus any
+# school-closing holiday, which is shown regardless of audience).
+PARENT_AUDIENCES = {"parents", "all"}
+
+PARENT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+
+
+def _get_parent_students(phone):
+    """Resolve the active students linked to a parent's phone number.
+
+    Shared by the parent webviews so identity is resolved the same way as
+    ``parent_homework`` / ``parent_attendance``: a signed token yields the
+    parent's phone, and the phone maps back to students through the father /
+    mother / guardian phone fields. Returns ``(error, students, session)``
+    where ``error`` is a ``(title, message)`` tuple when the parent cannot
+    proceed, otherwise ``None``.
+    """
+    current_session = get_current_session()
+    if not current_session:
+        return ("Configuration Error", "No active academic session configured."), None, None
+
+    try:
+        phone_int = int(phone)
+    except (TypeError, ValueError):
+        return ("Invalid Phone", "Verified phone format is invalid."), None, None
+
+    students = list(
+        Student.objects.filter(
+            Q(fathers_phone=phone_int) |
+            Q(mothers_phone=phone_int) |
+            Q(guardian_phone=phone_int),
+            status=True,
+        ).select_related('school').order_by('school__name', 'name')
+    )
+    if not students:
+        return (
+            "No Enrolled Students",
+            f"No student profiles are linked to phone number '{phone}'.",
+        ), None, None
+
+    return None, students, current_session
+
+
+def _bs_month_bounds(year_bs, month_bs):
+    """Return ``(last_day, first_ad, last_ad)`` for a BS (Bikram Sambat) month."""
+    last_day = 1
+    for d in range(1, 33):
+        try:
+            nepali_datetime.date(year_bs, month_bs, d)
+            last_day = d
+        except Exception:
+            break
+    first_ad = nepali_datetime.date(year_bs, month_bs, 1).to_datetime_date()
+    last_ad = nepali_datetime.date(year_bs, month_bs, last_day).to_datetime_date()
+    return last_day, first_ad, last_ad
+
+
+def parent_calendar(request):
+    """Parent-facing view of the shared school calendar (BS month grid + events)."""
+    phone = validate_webview_token(request, "parent")
+    if not phone:
+        return render(request, "webview/error.html", {
+            "error_title": "Unauthorized Access",
+            "error_message": "Invalid or expired token. Please reopen the page from the app.",
+        })
+
+    error, students, current_session = _get_parent_students(phone)
+    if error:
+        return render(request, "webview/error.html", {
+            "error_title": error[0], "error_message": error[1],
+        })
+
+    token = request.GET.get("token", "")
+
+    today = nepali_datetime.date.today()
+    try:
+        y_str, m_str = (request.GET.get("month") or "").split("-")
+        year_bs, month_bs = int(y_str), int(m_str)
+        if not 1 <= month_bs <= 12:
+            raise ValueError
+    except (ValueError, AttributeError):
+        year_bs, month_bs = today.year, today.month
+
+    last_day, ad_start, ad_end = _bs_month_bounds(year_bs, month_bs)
+    first_weekday_index = (ad_start.weekday() + 1) % 7  # Sunday-first
+
+    # One calendar per school the children are enrolled in, so a parent with
+    # children in multiple schools sees a separate calendar for each school.
+    schools = sorted({s.school for s in students if s.school}, key=lambda sc: sc.name)
+
+    school_calendars = []
+    for school in schools:
+        events = []
+        events_qs = (
+            CalendarEvent.objects
+            .filter(
+                school=school, is_active=True,
+                date_from__lte=ad_end, date_to__gte=ad_start,
+            )
+            .prefetch_related('audiences', 'scopes__grade', 'scopes__section')
+            .order_by('date_from', 'start_time', 'title')
+        )
+        for ev in events_qs:
+            audiences = {a.audience for a in ev.audiences.all()}
+            # Parents see events aimed at parents / the whole school, and every
+            # school-closing holiday (so they know the days off).
+            if (audiences & PARENT_AUDIENCES) or ev.affects_attendance:
+                events.append(ev)
+
+        # Month grid — mark days that carry an event / holiday.
+        days_data = []
+        for d in range(1, last_day + 1):
+            ad_d = nepali_datetime.date(year_bs, month_bs, d).to_datetime_date()
+            day_events = [ev for ev in events if ev.date_from <= ad_d <= ev.date_to]
+            days_data.append({
+                'day': d,
+                'has_event': bool(day_events),
+                'is_holiday': any(ev.affects_attendance for ev in day_events),
+                'is_today': (year_bs == today.year and month_bs == today.month and d == today.day),
+            })
+
+        # Event list — BS date primary, AD date secondary.
+        event_list = []
+        for ev in events:
+            try:
+                bs_from = nepali_datetime.date.from_datetime(ev.date_from)
+                bs_to = nepali_datetime.date.from_datetime(ev.date_to)
+            except Exception:
+                bs_from = bs_to = None
+            if bs_from and bs_to and bs_from != bs_to:
+                bs_date_label = f"{bs_from.strftime('%d %b')} – {bs_to.strftime('%d %b %Y')}"
+            elif bs_from:
+                bs_date_label = bs_from.strftime('%d %b %Y')
+            else:
+                bs_date_label = ''
+            if ev.date_from == ev.date_to:
+                ad_date_label = ev.date_from.strftime('%d %b %Y')
+            else:
+                ad_date_label = f"{ev.date_from.strftime('%d %b')} – {ev.date_to.strftime('%d %b %Y')}"
+            event_list.append({
+                'title': ev.title,
+                'type': ev.get_event_type_display(),
+                'event_type': ev.event_type,
+                'is_holiday': ev.affects_attendance,
+                'bs_date_label': bs_date_label,
+                'ad_date_label': ad_date_label,
+                'time_label': ev.time_label,
+                'scope_label': ev.scope_label,
+                'description': ev.description or '',
+            })
+
+        school_calendars.append({
+            'school': school,
+            'days_data': days_data,
+            'event_list': event_list,
+        })
+
+    # Prev / next BS month links (yyyy-mm).
+    if month_bs == 1:
+        prev_month, next_month = f"{year_bs - 1}-12", f"{year_bs}-02"
+    elif month_bs == 12:
+        prev_month, next_month = f"{year_bs}-11", f"{year_bs + 1}-01"
+    else:
+        prev_month = f"{year_bs}-{month_bs - 1:02d}"
+        next_month = f"{year_bs}-{month_bs + 1:02d}"
+
+    context = {
+        'parent_phone': phone,
+        'token': token,
+        'current_session': current_session,
+        'year_bs': year_bs,
+        'month_bs': month_bs,
+        'month_name': NEPALI_MONTH_NAMES[month_bs - 1],
+        'prev_month': prev_month,
+        'next_month': next_month,
+        'weekday_names': PARENT_WEEKDAYS,
+        'leading_blanks': range(first_weekday_index),
+        'school_calendars': school_calendars,
+    }
+    return render(request, "webview/parent_calendar.html", context)
+
+
+def parent_concerns(request):
+    """Parent-facing list of parent-visible remarks and recorded concerns."""
+    phone = validate_webview_token(request, "parent")
+    if not phone:
+        return render(request, "webview/error.html", {
+            "error_title": "Unauthorized Access",
+            "error_message": "Invalid or expired token. Please reopen the page from the app.",
+        })
+
+    error, students, current_session = _get_parent_students(phone)
+    if error:
+        return render(request, "webview/error.html", {
+            "error_title": error[0], "error_message": error[1],
+        })
+
+    token = request.GET.get("token", "")
+
+    student_entries = []
+    for student in students:
+        ss = (
+            StudentSession.objects
+            .filter(student=student, session=current_session, status=True)
+            .select_related('grade', 'section')
+            .first()
+        )
+
+        remarks_qs = (
+            Remark.objects
+            .filter(
+                student=student, session=current_session,
+                active=True, visibility='parent_visible',
+            )
+            .select_related('subject')
+            .order_by('-remark_date', '-created_at')
+        )
+        remarks = [{
+            'date': r.remark_date,
+            'category': r.get_category_display(),
+            'severity': r.get_severity_display(),
+            'severity_key': r.severity,
+            'reason': r.reason,
+            'note': r.note,
+            'subject': r.subject.subject if r.subject else '',
+        } for r in remarks_qs]
+
+        concerns_qs = (
+            Concern.objects
+            .filter(student=student, session=current_session)
+            .prefetch_related('communications')
+            .order_by('-created_at')
+        )
+        concerns = [{
+            'title': c.title,
+            'description': c.description,
+            'category': c.get_category_display(),
+            'status': c.get_status_display(),
+            'status_key': c.status,
+            'created_at': c.created_at,
+            'communications': [{
+                'direction': comm.get_direction_display(),
+                'channel': comm.get_channel_display(),
+                'message': comm.message,
+                'created_at': comm.created_at,
+            } for comm in c.communications.all()],
+        } for c in concerns_qs]
+
+        student_entries.append({
+            'student': student,
+            'grade': ss.grade.grade_name if ss and ss.grade else '',
+            'section': ss.section.section if ss and ss.section else '',
+            'remarks': remarks,
+            'concerns': concerns,
+        })
+
+    context = {
+        'parent_phone': phone,
+        'token': token,
+        'current_session': current_session,
+        'student_entries': student_entries,
+    }
+    return render(request, "webview/parent_concerns.html", context)
 
 
 @csrf_exempt
