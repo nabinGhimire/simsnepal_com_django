@@ -888,6 +888,155 @@ def sync_single_group(group_name, grade, section, session, school):
 
     return group_obj
 
+# ---------------------------------------------------------------------------
+# Incremental (single-teacher) group sync
+#
+# The batch sync_* helpers above recompute a whole group's membership. These
+# helpers apply a single teacher's add/remove immediately, so admins do not
+# have to run a full platform sync after every change.
+# ---------------------------------------------------------------------------
+
+def resolve_teacher_platform_id(user, school):
+    """Resolve (and persist) a teacher user's Hamro platform id.
+
+    Returns the platform user id, or ``None`` when the teacher is not
+    registered on the Hamro platform.
+    """
+    teacher_obj = Teacher.objects.filter(teacher=user).first()
+    if teacher_obj and teacher_obj.external_id:
+        return teacher_obj.external_id
+
+    ext_id = None
+    profile = HamroUserProfile.objects.filter(user=user).first()
+    if profile and profile.hamro_uuid:
+        ext_id = profile.hamro_uuid
+
+    if not ext_id:
+        emails = [user.email] if user.email else []
+        phones = [format_phone(user.username)] if user.username and user.username.isdigit() else []
+        if emails or phones:
+            try:
+                users_map = get_platform_users_map(emails, phones, school=school)
+            except Exception as e:
+                logger.error(f"Platform lookup failed for teacher {user.username}: {e}")
+                users_map = {}
+            if user.email:
+                ext_id = users_map.get(normalize_lookup_key(user.email))
+            if not ext_id and user.username and user.username.isdigit():
+                ext_id = users_map.get(normalize_lookup_key(format_phone(user.username)))
+
+    if ext_id and teacher_obj:
+        teacher_obj.external_id = ext_id
+        teacher_obj.save(update_fields=['external_id'])
+
+    return ext_id
+
+def _add_member_to_group(group_obj, ext_id, school, as_admin=False):
+    """Add a single platform user to a group, optionally as an admin."""
+    if not group_obj or not group_obj.external_id or not ext_id:
+        return False
+
+    existing = GroupMembershipCache.objects.filter(
+        group=group_obj, platform_user_id=ext_id
+    ).first()
+
+    if existing is None:
+        try:
+            add_users_to_thread_batch(group_obj.external_id, [ext_id], school=school)
+        except Exception as e:
+            logger.error(f"Failed to add {ext_id} to {group_obj.name}: {e}")
+            return False
+        existing = GroupMembershipCache.objects.create(
+            group=group_obj, platform_user_id=ext_id, role='member'
+        )
+
+    if as_admin and existing.role != 'admin':
+        try:
+            update_user_roles_batch(group_obj.external_id, admin_ids=[ext_id], member_ids=[], school=school)
+            existing.role = 'admin'
+            existing.save(update_fields=['role'])
+        except Exception as e:
+            logger.error(f"Failed to set admin role for {ext_id} in {group_obj.name}: {e}")
+
+    return True
+
+def _remove_member_from_group(group_obj, ext_id, school):
+    """Remove a single platform user from a group and update the local cache."""
+    if not group_obj or not group_obj.external_id or not ext_id:
+        return False
+
+    removed = False
+    try:
+        removed_ids = remove_users_from_thread_batch(group_obj.external_id, [ext_id], school=school) or []
+        removed = ext_id in removed_ids
+    except Exception as e:
+        logger.error(f"Failed to remove {ext_id} from {group_obj.name}: {e}")
+
+    # Keep the local cache consistent with the intended state either way.
+    GroupMembershipCache.objects.filter(group=group_obj, platform_user_id=ext_id).delete()
+    return removed
+
+def sync_teacher_class_access(user, school, session, grade, section):
+    """Add or remove a teacher from a class group based on whether they still
+    hold any active subject access for that grade/section."""
+    if not school or not session or not grade or not section:
+        return False
+
+    group_obj = Group.objects.filter(
+        session=session, school=school, group_type='class',
+        grade=grade, section=section,
+    ).first()
+    if not group_obj:
+        logger.info(f"No class group found for {grade}/{section}; skipping teacher sync.")
+        return False
+
+    ext_id = resolve_teacher_platform_id(user, school)
+    if not ext_id:
+        logger.warning(f"Teacher {user.username} is not registered on the platform; skipping class group sync.")
+        return False
+
+    still_teaches = TeacherSubjectAccess.objects.filter(
+        session=session, teacher=user, grade=grade, section=section,
+        subject__branch=school, status=True,
+    ).exists()
+
+    if still_teaches:
+        return _add_member_to_group(group_obj, ext_id, school, as_admin=True)
+
+    return _remove_member_from_group(group_obj, ext_id, school)
+
+def add_teacher_to_platform_groups(user, school, session, grade=None, section=None):
+    """Ensure a teacher is in the school channel, the teachers group and (when a
+    grade/section is supplied) their class group.
+
+    Used right after a teacher is added or assigned subjects so membership is
+    updated immediately instead of waiting for a full platform sync.
+    """
+    if not school or not session:
+        return False
+
+    # Nothing to sync until the school's platform integration exists.
+    if not getattr(school, 'business_key', None):
+        logger.info(f"School {school.name} has no platform integration; skipping teacher group sync.")
+        return False
+
+    ext_id = resolve_teacher_platform_id(user, school)
+    if not ext_id:
+        logger.warning(f"Teacher {user.username} is not registered on the platform; skipping group sync.")
+        return False
+
+    added = False
+    for group_type in ('school', 'teachers'):
+        group_obj = Group.objects.filter(session=session, school=school, group_type=group_type).first()
+        if group_obj:
+            added = _add_member_to_group(group_obj, ext_id, school, as_admin=True) or added
+
+    if grade and section:
+        added = sync_teacher_class_access(user, school, session, grade, section) or added
+
+    return added
+
+
 def cleanup_duplicate_threads(school, session, dry_run=False):
     """Find and clean up duplicate Group records for the same school+session.
     

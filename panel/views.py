@@ -187,7 +187,7 @@ def platform_setting_view(request):
     }
     return render(request, 'settings/platform_key.html', context)
 
-from panel.platform_sync import sync_school_channel, sync_grade_groups, sync_teachers_group, setup_platform_integration
+from panel.platform_sync import sync_school_channel, sync_grade_groups, sync_teachers_group, setup_platform_integration, add_teacher_to_platform_groups, sync_teacher_class_access
 from sms.models import BroadcastMessage
 from django.core.paginator import Paginator, EmptyPage, PageNotAnInteger
 from django.http import JsonResponse
@@ -2812,6 +2812,17 @@ def edgradeitems(request, gradelevel):
             if tsa_toggle:
                 tsa_toggle.status = not tsa_toggle.status
                 tsa_toggle.save()
+                # Keep the class chat group in sync: add the teacher when the
+                # access is enabled, remove them when no active access remains.
+                try:
+                    teacher_user = User.objects.filter(id=uta).first()
+                    if teacher_user:
+                        sync_teacher_class_access(
+                            teacher_user, schoolbranch, current_session,
+                            tsa_toggle.grade, tsa_toggle.section,
+                        )
+                except Exception as e:
+                    logger.error(f"Class group sync after access toggle failed: {e}")
                 return redirect(request.path)
 
     if list_attendance and this_term:
@@ -6706,6 +6717,11 @@ def add_teacher(request):
                         admin_branch.school, obj, user,
                         branch_added_by=admin_branch.added_by,
                     )
+                    # Auto-add the new teacher to the school and teachers chat groups
+                    try:
+                        add_teacher_to_platform_groups(obj, admin_branch.school, get_current_session())
+                    except Exception as e:
+                        logger.error(f"Chat group sync for new teacher failed: {e}")
                     # Optional: auto-assign subjects only in development (remove for production)
                     if settings.DEBUG and username in ["iostest@hamro.com", "teacher", "9876543210"]:
                         current_session = get_current_session()
@@ -6757,6 +6773,11 @@ def add_teacher(request):
                             admin_branch.school, obj, user,
                             branch_added_by=admin_branch.added_by,
                         )
+                        # Auto-add the new teacher to the school and teachers chat groups
+                        try:
+                            add_teacher_to_platform_groups(obj, admin_branch.school, get_current_session())
+                        except Exception as e:
+                            logger.error(f"Chat group sync for new teacher failed: {e}")
                         if settings.DEBUG and username in ["iostest@hamro.com", "teacher", "9876543210"]:
                             current_session = get_current_session()
                             if current_session:
@@ -7496,6 +7517,12 @@ def assign_teacher(request):
         subject = Subject.objects.get(id=subject)
 
         TeacherSubjectAccess.objects.get_or_create(session=this_session, teacher=teacher, grade=grade, section=section, subject=subject)
+
+        # Auto-add the teacher to the school, teachers and this class chat group
+        try:
+            add_teacher_to_platform_groups(teacher, subject.branch, this_session, grade=grade, section=section)
+        except Exception as e:
+            logger.error(f"Chat group sync for assigned teacher failed: {e}")
 
         ret_url = request.POST.get("redurl")
         return redirect(ret_url)
