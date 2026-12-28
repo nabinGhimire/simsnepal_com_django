@@ -132,11 +132,12 @@
                  placeholder="e.g. Kathmandu, Ward 5">
         </div>
         <div class="hr-field">
-          <label for="dob">Date of Birth (AD)</label>
-          <input type="date" id="dob" name="dob" class="hr-input"
-                 value="{% if form.dob %}{{ form.dob }}{% else %}{{ staff.dob|date:'Y-m-d' }}{% endif %}">
-          {% if mode == 'edit' and staff.bs_dob_display %}
-          <span class="text-secondary" style="font-size:.72rem;">BS: {{ staff.bs_dob_display }}</span>
+          <label for="dob">Date of Birth (BS)</label>
+          <input type="text" id="dob" name="dob" class="hr-input nepali-date" readonly
+                 value="{% if form.dob %}{{ form.dob }}{% else %}{{ staff.bs_dob_display }}{% endif %}"
+                 placeholder="YYYY-MM-DD">
+          {% if mode == 'edit' and staff.dob %}
+          <span class="text-secondary" style="font-size:.72rem;">AD: {{ staff.dob|date:'Y-m-d' }}</span>
           {% endif %}
         </div>
         <div class="hr-field">
@@ -297,13 +298,32 @@
   </script>
   <script src="{% static 'js/nepali.datepicker.fixed.js' %}" type="text/javascript"></script>
   <script>
-    document.addEventListener("DOMContentLoaded", function () {
-      document.querySelectorAll(".nepali-date").forEach(function (input) {
-        if (typeof input.nepaliDatePicker === "function") {
-          input.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 10 });
+    (function () {
+      function initPickers() {
+        document.querySelectorAll(".nepali-date").forEach(function (input) {
+          if (typeof input.nepaliDatePicker === "function") {
+            input.nepaliDatePicker({ ndpYear: true, ndpMonth: true, ndpYearCount: 10 });
+          }
+        });
+      }
+      function ready() {
+        // Prefer the bundled script; fall back to the CDN when the static asset
+        // is unavailable (e.g. not yet collected on the production server).
+        if (typeof NepaliFunctions === "undefined") {
+          var s = document.createElement("script");
+          s.src = "https://cdn.hamro.com/hamro/js/nepali.datepicker.v4.0.1.min.js";
+          s.onload = initPickers;
+          document.body.appendChild(s);
+        } else {
+          initPickers();
         }
-      });
-    });
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", ready);
+      } else {
+        ready();
+      }
+    })();
   </script>
 
 </div>

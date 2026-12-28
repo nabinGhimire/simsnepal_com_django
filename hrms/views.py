@@ -899,8 +899,10 @@ def staff_add(request):
         user_id = request.POST.get('user') or None
         joined_raw = (request.POST.get('joined_on') or '').strip()
         left_raw = (request.POST.get('left_on') or '').strip()
+        dob_raw = (request.POST.get('dob') or '').strip()
         joined_on = _parse_bs_date(joined_raw)
         left_on = _parse_bs_date(left_raw)
+        dob = _parse_bs_date(dob_raw)
 
         if not full_name:
             messages.error(request, 'Full name is required.')
@@ -910,6 +912,8 @@ def staff_add(request):
             messages.error(request, 'Enter a valid joined date in BS.')
         elif left_raw and left_on is None:
             messages.error(request, 'Enter a valid leaving date in BS.')
+        elif dob_raw and dob is None:
+            messages.error(request, 'Enter a valid date of birth in BS.')
         else:
             if user_id and Staff.objects.filter(school_id=school_id, user_id=user_id).exists():
                 messages.error(request, 'That login account is already linked to a staff member.')
@@ -926,7 +930,7 @@ def staff_add(request):
                     email=(request.POST.get('email') or '').strip(),
                     phone=(request.POST.get('phone') or '').strip(),
                     address=(request.POST.get('address') or '').strip(),
-                    dob=_parse_ad_date(request.POST.get('dob')),
+                    dob=dob,
                     joined_on=joined_on,
                     left_on=left_on,
                     emergency_contact_name=(request.POST.get('emergency_contact_name') or '').strip(),
@@ -970,8 +974,10 @@ def staff_edit(request, staff_id):
         user_id = request.POST.get('user') or None
         joined_raw = (request.POST.get('joined_on') or '').strip()
         left_raw = (request.POST.get('left_on') or '').strip()
+        dob_raw = (request.POST.get('dob') or '').strip()
         joined_on = _parse_bs_date(joined_raw)
         left_on = _parse_bs_date(left_raw)
+        dob = _parse_bs_date(dob_raw)
 
         if not full_name:
             messages.error(request, 'Full name is required.')
@@ -981,6 +987,8 @@ def staff_edit(request, staff_id):
             messages.error(request, 'Enter a valid joined date in BS.')
         elif left_raw and left_on is None:
             messages.error(request, 'Enter a valid leaving date in BS.')
+        elif dob_raw and dob is None:
+            messages.error(request, 'Enter a valid date of birth in BS.')
         elif (user_id and Staff.objects.filter(school_id=school_id, user_id=user_id)
               .exclude(pk=staff.pk).exists()):
             messages.error(request, 'That login account is already linked to a staff member.')
@@ -995,7 +1003,7 @@ def staff_edit(request, staff_id):
             staff.email = (request.POST.get('email') or '').strip()
             staff.phone = (request.POST.get('phone') or '').strip()
             staff.address = (request.POST.get('address') or '').strip()
-            staff.dob = _parse_ad_date(request.POST.get('dob'))
+            staff.dob = dob
             staff.joined_on = joined_on
             staff.left_on = left_on
             staff.emergency_contact_name = (request.POST.get('emergency_contact_name') or '').strip()
