@@ -19,6 +19,7 @@ from .models import (
     AttendanceSettings,
     DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE,
     DEFAULT_DAILY_ABSENCE_TEMPLATE,
+    DEFAULT_MONTHLY_ATTENDANCE_TEMPLATE,
     DailyAttendance,
     AttendanceAuditLog,
 )
@@ -1966,6 +1967,15 @@ def attendance_settings(request, section='settings'):
             'created_by': request.user,
         },
     )
+    default_monthly_template, _ = AttendanceMessageTemplate.objects.get_or_create(
+        school=school,
+        name='Default monthly attendance report',
+        defaults={
+            'template_type': AttendanceMessageTemplate.MONTHLY_REPORT,
+            'message_template': DEFAULT_MONTHLY_ATTENDANCE_TEMPLATE,
+            'created_by': request.user,
+        },
+    )
     missing_template_fields = []
     if not settings_obj.consecutive_absence_template_id:
         settings_obj.consecutive_absence_template = default_consecutive_template
@@ -1973,6 +1983,9 @@ def attendance_settings(request, section='settings'):
     if not settings_obj.daily_absence_template_id:
         settings_obj.daily_absence_template = default_daily_template
         missing_template_fields.append('daily_absence_template')
+    if not settings_obj.monthly_report_template_id:
+        settings_obj.monthly_report_template = default_monthly_template
+        missing_template_fields.append('monthly_report_template')
     if missing_template_fields:
         settings_obj.save(update_fields=missing_template_fields + ['updated_at'])
 
@@ -1983,6 +1996,7 @@ def attendance_settings(request, section='settings'):
             field_by_type = {
                 AttendanceMessageTemplate.DAILY_ABSENCE: 'daily_absence_template',
                 AttendanceMessageTemplate.CONSECUTIVE_ABSENCE: 'consecutive_absence_template',
+                AttendanceMessageTemplate.MONTHLY_REPORT: 'monthly_report_template',
             }
             field_name = field_by_type.get(template_type)
             template_id = request.POST.get('template_id', '').strip()
@@ -2031,6 +2045,7 @@ def attendance_settings(request, section='settings'):
                 if template.name in (
                     'Default consecutive absence alert',
                     'Default daily absence alert',
+                    'Default monthly attendance report',
                 ):
                     messages.error(request, 'The default template cannot be deleted; you can edit it instead.')
                     return redirect('attendance:settings_templates')
@@ -2064,6 +2079,7 @@ def attendance_settings(request, section='settings'):
             if template and template.template_type != template_type and template.pk in (
                 settings_obj.daily_absence_template_id,
                 settings_obj.consecutive_absence_template_id,
+                settings_obj.monthly_report_template_id,
             ):
                 messages.error(
                     request,
@@ -2116,6 +2132,14 @@ def attendance_settings(request, section='settings'):
             settings_obj.notify_on_manual_change = request.POST.get('notify_on_manual_change') == 'on'
         elif settings_group == 'reports':
             settings_obj.send_monthly_report = request.POST.get('send_monthly_report') == 'on'
+            timing = request.POST.get('monthly_report_send_timing')
+            valid_timings = {
+                value for value, _ in AttendanceSettings.MONTHLY_REPORT_TIMING_CHOICES
+            }
+            if timing not in valid_timings:
+                messages.error(request, 'Select a valid monthly report delivery time.')
+                return redirect('attendance:settings')
+            settings_obj.monthly_report_send_timing = timing
         elif settings_group == 'locking':
             settings_obj.lock_attendance = request.POST.get('lock_attendance') == 'on'
             settings_obj.lock_after_hours = int(request.POST.get('lock_after_hours') or 24)
@@ -2150,9 +2174,15 @@ def attendance_settings(request, section='settings'):
         'consecutive_templates': templates.filter(
             template_type=AttendanceMessageTemplate.CONSECUTIVE_ABSENCE,
         ),
+        'monthly_templates': templates.filter(
+            template_type=AttendanceMessageTemplate.MONTHLY_REPORT,
+        ),
         'editing_template': editing_template,
         'default_daily_template_text': DEFAULT_DAILY_ABSENCE_TEMPLATE,
+        'default_consecutive_template_text': DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE,
+        'default_monthly_template_text': DEFAULT_MONTHLY_ATTENDANCE_TEMPLATE,
         'template_type_choices': AttendanceMessageTemplate.TEMPLATE_TYPE_CHOICES,
+        'monthly_report_timing_choices': AttendanceSettings.MONTHLY_REPORT_TIMING_CHOICES,
         'conflict_choices': AttendanceSettings.CONFLICT_CHOICES,
         'nav_grades': grades,
         'nav_grade_levels': nav_grade_levels,

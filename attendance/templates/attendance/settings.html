@@ -206,12 +206,12 @@
     </div>
     <div>
       <h6>Attendance Message Templates</h6>
-      <p>Create and manage school-specific daily and consecutive absence messages</p>
+      <p>Create and manage daily, consecutive, and monthly attendance messages</p>
     </div>
   </div>
   <div class="settings-body">
     <p class="mb-2" style="font-size:0.74rem;color:#6c757d;">
-      Daily messages are used for ordinary or already-reported absences. Consecutive messages are used for unreported absence streaks at the configured threshold.
+      Daily messages are used for ordinary or already-reported absences. Consecutive messages are used for unreported absence streaks at the configured threshold. Monthly messages summarize a student's BS-month attendance.
       Templates go to student-parent groups; class-group messages remain generic.
     </p>
     <div class="alert alert-light border py-2 px-3 mb-3" style="font-size:0.75rem;">
@@ -219,10 +219,22 @@
       <ul class="mb-1 mt-1 ps-3">
         <li><code>&#123;&#123;student_name&#125;&#125;</code> — student's name. The older <code>&#123;&#123;students_name&#125;&#125;</code> spelling is also accepted.</li>
         <li><code>&#123;&#123;absent_days&#125;&#125;</code> — consecutive recorded absent days, including today.</li>
-        <li><code>&#123;&#123;attendance_date&#125;&#125;</code> — attendance date in BS.</li>
+        <li><code>&#123;&#123;attendance_date&#125;&#125;</code> — attendance date in BS; recommended for daily messages.</li>
+        <li><code>&#123;&#123;month_name&#125;&#125;</code>, <code>&#123;&#123;bs_year&#125;&#125;</code> — BS month name and year.</li>
+        <li><code>&#123;&#123;total_school_days&#125;&#125;</code> — distinct dates with attendance recorded for this class.</li>
+        <li><code>&#123;&#123;present_days&#125;&#125;</code>, <code>&#123;&#123;total_absent_days&#125;&#125;</code> — recorded present and absent days.</li>
+        <li><code>&#123;&#123;unrecorded_days&#125;&#125;</code> — class school days without an attendance record for this student.</li>
+        <li><code>&#123;&#123;informed_absent_days&#125;&#125;</code>, <code>&#123;&#123;uninformed_absent_days&#125;&#125;</code> — absent days with and without prior notice.</li>
+        <li><code>&#123;&#123;attendance_percentage&#125;&#125;</code>, <code>&#123;&#123;class_name&#125;&#125;</code>, <code>&#123;&#123;school_name&#125;&#125;</code> — attendance percentage and class/school names.</li>
       </ul>
-      Daily templates must include a student-name placeholder. Consecutive templates must also include <code>&#123;&#123;absent_days&#125;&#125;</code>.
+      All templates must include a student-name placeholder. Consecutive templates must also include <code>&#123;&#123;absent_days&#125;&#125;</code>; monthly templates must include <code>&#123;&#123;month_name&#125;&#125;</code>.
+      School days are based on dates with class attendance records, so a date recorded for that class counts even if a holiday was configured for it. Holiday scopes for other classes do not affect this class.
     </div>
+    {% if not editing_template %}
+    <textarea id="default-daily-template" hidden>{{ default_daily_template_text }}</textarea>
+    <textarea id="default-consecutive-template" hidden>{{ default_consecutive_template_text }}</textarea>
+    <textarea id="default-monthly-template" hidden>{{ default_monthly_template_text }}</textarea>
+    {% endif %}
     <form method="POST" class="mb-3">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_message_template">
@@ -353,6 +365,33 @@
         {% endfor %}
       </select>
       <button type="submit" class="btn btn-primary btn-sm text-nowrap">Save Consecutive Template</button>
+    </div>
+  </form>
+</div>
+<div class="settings-section">
+  <div class="settings-section-header">
+    <div class="section-icon" style="background:#e8f5e9;">
+      <i class="fa-solid fa-calendar-check" style="color:#2fb344;"></i>
+    </div>
+    <div>
+      <h6>Monthly Attendance Message</h6>
+      <p>Sent once per student for the completed BS month</p>
+    </div>
+  </div>
+  <form method="POST">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="set_active_template">
+    <input type="hidden" name="template_type" value="monthly_report">
+    <div class="settings-body d-flex align-items-center gap-2">
+      <select name="template_id" class="form-select form-select-sm" required>
+        {% for template in monthly_templates %}
+        <option value="{{ template.pk }}"
+                {% if settings.monthly_report_template_id == template.pk %}selected{% endif %}>
+          {{ template.name }}
+        </option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm text-nowrap">Save Monthly Template</button>
     </div>
   </form>
 </div>
@@ -562,13 +601,28 @@
       <div class="setting-row">
         <div class="setting-label">
           Send monthly attendance report to parents
-          <small>Uses the same notification channels selected above. Sent at end of each month.</small>
+          <small>Uses the selected HamroApp parent group/channel above. Schedule <code>python manage.py send_monthly_attendance_reports</code> to run daily; failed sends can be retried.</small>
         </div>
         <div class="setting-control">
           <label class="toggle-switch">
             <input type="checkbox" name="send_monthly_report" {% if settings.send_monthly_report %}checked{% endif %}>
             <span class="toggle-slider"></span>
           </label>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            When should the monthly report be sent?
+            <small>The report always summarizes the completed BS month.</small>
+          </div>
+          <div class="setting-control">
+            <select name="monthly_report_send_timing" class="form-select form-select-sm">
+              {% for value, label in monthly_report_timing_choices %}
+              <option value="{{ value }}" {% if settings.monthly_report_send_timing == value %}selected{% endif %}>
+                {{ label }}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
       </div>
     </div>
@@ -635,6 +689,22 @@
     </div>
   </div>
   </form>
+{% endif %}
+
+{% if active_settings_section == 'templates' and not editing_template %}
+<script>
+  const templateTypeSelect = document.getElementById('template-type');
+  const templateMessage = document.getElementById('template-message');
+  templateTypeSelect.addEventListener('change', function () {
+    if (this.value === 'monthly_report') {
+      templateMessage.value = document.getElementById('default-monthly-template').value;
+    } else if (this.value === 'consecutive_absence') {
+      templateMessage.value = document.getElementById('default-consecutive-template').value;
+    } else if (this.value === 'daily_absence') {
+      templateMessage.value = document.getElementById('default-daily-template').value;
+    }
+  });
+</script>
 {% endif %}
 
 {% if active_settings_section == 'settings' %}

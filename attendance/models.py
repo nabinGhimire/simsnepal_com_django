@@ -11,7 +11,20 @@ DEFAULT_CONSECUTIVE_ABSENCE_TEMPLATE = (
 )
 DEFAULT_DAILY_ABSENCE_TEMPLATE = (
     "अदरणीय अभिभावक ज्यू,\n\n"
-    "{{student_name}} आज विद्यालयमा अनुपस्थित छन्/छिन् ।\n\n"
+    "{{student_name}} मिति {{attendance_date}} मा विद्यालयमा अनुपस्थित "
+    "छन्/छिन् ।\n\n"
+    "धन्यवाद ।"
+)
+DEFAULT_MONTHLY_ATTENDANCE_TEMPLATE = (
+    "अदरणीय अभिभावक ज्यू,\n\n"
+    "{{month_name}} महिनाको उपस्थिति विवरण:\n"
+    "विद्यार्थी: {{student_name}}\n"
+    "विद्यालय खुलेका दिन: {{total_school_days}}\n"
+    "उपस्थित दिन: {{present_days}}\n"
+    "जम्मा अनुपस्थित दिन: {{total_absent_days}}\n"
+    "उपस्थिति रेकर्ड नभएका दिन: {{unrecorded_days}}\n"
+    "जानकारीसहित अनुपस्थित: {{informed_absent_days}}\n"
+    "बिना जानकारी अनुपस्थित: {{uninformed_absent_days}}\n\n"
     "धन्यवाद ।"
 )
 
@@ -62,9 +75,11 @@ class AttendanceAuditLog(models.Model):
 class AttendanceMessageTemplate(models.Model):
     DAILY_ABSENCE = 'daily_absence'
     CONSECUTIVE_ABSENCE = 'consecutive_absence'
+    MONTHLY_REPORT = 'monthly_report'
     TEMPLATE_TYPE_CHOICES = [
         (DAILY_ABSENCE, 'Daily absence'),
         (CONSECUTIVE_ABSENCE, 'Consecutive absence'),
+        (MONTHLY_REPORT, 'Monthly attendance report'),
     ]
 
     school = models.ForeignKey(
@@ -121,6 +136,13 @@ class AttendanceSettings(models.Model):
         blank=True,
         related_name='selected_by_settings',
     )
+    monthly_report_template = models.ForeignKey(
+        AttendanceMessageTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='selected_for_monthly_report',
+    )
 
     # ── Group 1: Subject conflict rule ──────────────────────────────────────
     subject_conflict_rule = models.CharField(
@@ -164,6 +186,17 @@ class AttendanceSettings(models.Model):
         default=False,
         verbose_name='Send monthly attendance report to parents'
     )
+    MONTH_END = 'month_end'
+    NEXT_MONTH_START = 'next_month_start'
+    MONTHLY_REPORT_TIMING_CHOICES = [
+        (MONTH_END, 'Last day of the BS month'),
+        (NEXT_MONTH_START, 'First day of the next BS month'),
+    ]
+    monthly_report_send_timing = models.CharField(
+        max_length=20,
+        choices=MONTHLY_REPORT_TIMING_CHOICES,
+        default=NEXT_MONTH_START,
+    )
 
     # ── Group 5: Record locking ──────────────────────────────────────────────
     lock_attendance = models.BooleanField(
@@ -191,3 +224,27 @@ class AttendanceSettings(models.Model):
 
     def __str__(self):
         return f"Attendance Settings — {self.school}"
+
+
+class AttendanceMonthlyReportDelivery(models.Model):
+    SENT = 'SENT'
+    FAILED = 'FAILED'
+    STATUS_CHOICES = [
+        (SENT, 'Sent'),
+        (FAILED, 'Failed'),
+    ]
+
+    school = models.ForeignKey(SchoolBranch, on_delete=models.CASCADE)
+    student = models.ForeignKey(Student, on_delete=models.CASCADE)
+    session = models.ForeignKey(EduSession, on_delete=models.CASCADE)
+    report_year = models.PositiveSmallIntegerField()
+    report_month = models.PositiveSmallIntegerField()
+    content = models.TextField()
+    hamro_message_id = models.CharField(max_length=200, blank=True, null=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=FAILED)
+    sent_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('school', 'student', 'session', 'report_year', 'report_month')]

@@ -6,6 +6,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, SimpleTestCase
 
 from sms.models import ResultManagement
+from attendance.models import DEFAULT_DAILY_ABSENCE_TEMPLATE
+from attendance.monthly_notifications import (
+    count_school_days,
+    monthly_report_month_for_date,
+    render_monthly_attendance_message,
+    summarize_attendance_records,
+)
 from attendance.views import attendance_settings as attendance_settings_view
 from attendance.notifications import (
     _attendance_message,
@@ -155,6 +162,115 @@ class AttendanceNotificationTests(SimpleTestCase):
 
         self.assertEqual(message, 'Student One absent on 2083-01-01')
 
+    def test_default_daily_template_includes_bs_attendance_date(self):
+        settings_obj = make_attendance_settings(
+            daily_absence_template=SimpleNamespace(
+                template_type='daily_absence',
+                message_template=DEFAULT_DAILY_ABSENCE_TEMPLATE,
+            ),
+        )
+        attendance = SimpleNamespace(
+            is_present=False,
+            reg_no=SimpleNamespace(name='Student One'),
+        )
+
+        message = _attendance_message(
+            attendance,
+            SimpleNamespace(grade_name='Five'),
+            SimpleNamespace(section='A'),
+            '2083-01-01',
+            settings_obj,
+            1,
+        )
+
+        self.assertIn('मिति 2083-01-01 मा', message)
+
+    def test_monthly_template_renders_attendance_summary_placeholders(self):
+        template = SimpleNamespace(
+            message_template=(
+                '{{student_name}} {{month_name}}: {{total_school_days}} / '
+                '{{present_days}} / {{total_absent_days}} / {{unrecorded_days}} '
+                '({{informed_absent_days}}, {{uninformed_absent_days}})'
+            ),
+        )
+
+        message = render_monthly_attendance_message(
+            template,
+            {
+                'student_name': 'Student One',
+                'month_name': 'Baisakh 2083',
+                'total_school_days': 22,
+                'present_days': 18,
+                'total_absent_days': 4,
+                'unrecorded_days': 0,
+                'informed_absent_days': 2,
+                'uninformed_absent_days': 2,
+            },
+        )
+
+        self.assertEqual(
+            message,
+            'Student One Baisakh 2083: 22 / 18 / 4 / 0 (2, 2)',
+        )
+
+    def test_monthly_template_requires_a_bs_month(self):
+        template = SimpleNamespace(message_template='{{student_name}} report')
+        with self.assertRaisesMessage(ValueError, 'must include {{month_name}}'):
+            render_monthly_attendance_message(
+                template,
+                {'student_name': 'Student One'},
+            )
+
+    def test_monthly_summary_counts_absence_types_and_school_days(self):
+        records = [
+            SimpleNamespace(
+                date='2026-04-14', subject_id=None,
+                is_present=True, absent_informed=False,
+            ),
+            SimpleNamespace(
+                date='2026-04-15', subject_id=None,
+                is_present=False, absent_informed=True,
+            ),
+            SimpleNamespace(
+                date='2026-04-16', subject_id=None,
+                is_present=False, absent_informed=False,
+            ),
+            SimpleNamespace(
+                date='2026-04-16', subject_id=1,
+                is_present=False, absent_informed=False,
+            ),
+        ]
+
+        self.assertEqual(count_school_days(records), 3)
+        self.assertEqual(
+            summarize_attendance_records(records, 'absent_wins'),
+            {
+                'present_days': 1,
+                'total_absent_days': 2,
+                'informed_absent_days': 1,
+                'uninformed_absent_days': 1,
+            },
+        )
+
+    def test_monthly_report_timing_supports_bs_month_end_and_start(self):
+        import nepali_datetime
+        from datetime import timedelta
+
+        first_of_month = nepali_datetime.date(2083, 2, 1).to_datetime_date()
+        last_of_previous_month = first_of_month - timedelta(days=1)
+
+        self.assertEqual(
+            monthly_report_month_for_date(last_of_previous_month, 'month_end'),
+            (2083, 1),
+        )
+        self.assertIsNone(
+            monthly_report_month_for_date(last_of_previous_month, 'next_month_start'),
+        )
+        self.assertEqual(
+            monthly_report_month_for_date(first_of_month, 'next_month_start'),
+            (2083, 1),
+        )
+
     def test_class_group_setting_dispatches_and_logs_a_message(self):
         settings_obj = make_attendance_settings(
             notify_on_absent=True,
@@ -274,6 +390,7 @@ class AttendanceSettingsGroupTests(SimpleTestCase):
         settings_obj = SimpleNamespace(
             consecutive_absence_template_id=2,
             daily_absence_template_id=3,
+            monthly_report_template_id=4,
             subject_conflict_rule='absent_wins',
             notify_sms=True,
             notify_on_absent=True,
@@ -313,6 +430,49 @@ class AttendanceSettingsGroupTests(SimpleTestCase):
         self.assertTrue(settings_obj.notify_on_absent)
         settings_obj.save.assert_called_once()
         add_success.assert_called_once()
+
+    def test_monthly_report_group_saves_timing(self):
+        school = SimpleNamespace(id=1)
+        settings_obj = SimpleNamespace(
+            consecutive_absence_template_id=2,
+            daily_absence_template_id=3,
+            monthly_report_template_id=4,
+            send_monthly_report=False,
+            monthly_report_send_timing='next_month_start',
+            updated_by=None,
+            save=MagicMock(),
+        )
+        request = RequestFactory().post(
+            '/attendance/settings/',
+            {
+                'settings_group': 'reports',
+                'send_monthly_report': 'on',
+                'monthly_report_send_timing': 'month_end',
+            },
+        )
+        request.user = SimpleNamespace(is_authenticated=True)
+
+        with patch(
+            'attendance.views.get_current_school', return_value=school,
+        ), patch(
+            'attendance.views.SchoolGrade.objects.filter'
+        ) as grade_filter, patch(
+            'attendance.views.AttendanceSettings.objects.get_or_create',
+            return_value=(settings_obj, False),
+        ), patch(
+            'attendance.views.AttendanceMessageTemplate.objects.get_or_create',
+            return_value=(SimpleNamespace(pk=5), False),
+        ), patch(
+            'attendance.views.messages.success',
+        ):
+            grades = grade_filter.return_value.select_related.return_value.order_by.return_value
+            grades.values_list.return_value.distinct.return_value = []
+            response = attendance_settings_view(request)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(settings_obj.send_monthly_report)
+        self.assertEqual(settings_obj.monthly_report_send_timing, 'month_end')
+        settings_obj.save.assert_called_once()
 
 
 class TeacherMarksInputTests(SimpleTestCase):

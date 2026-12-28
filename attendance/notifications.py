@@ -7,8 +7,20 @@ from sms.models import (
 
 logger = logging.getLogger(__name__)
 _PLACEHOLDER_PATTERN = re.compile(r'\{\{\s*([a-z_]+)\s*\}\}')
-_SUPPORTED_PLACEHOLDERS = {
-    'student_name', 'students_name', 'absent_days', 'attendance_date',
+_SUPPORTED_PLACEHOLDERS_BY_TYPE = {
+    'daily_absence': {
+        'student_name', 'students_name', 'absent_days', 'attendance_date',
+    },
+    'consecutive_absence': {
+        'student_name', 'students_name', 'absent_days', 'attendance_date',
+    },
+    'monthly_report': {
+        'student_name', 'students_name', 'month_name', 'bs_year',
+        'total_school_days', 'present_days', 'total_absent_days',
+        'absent_days', 'unrecorded_days', 'informed_absent_days',
+        'uninformed_absent_days',
+        'attendance_percentage', 'class_name', 'school_name',
+    },
 }
 
 
@@ -20,7 +32,10 @@ def validate_absence_template(message_template, template_type):
     unmatched_text = _PLACEHOLDER_PATTERN.sub('', message_template)
     if '{{' in unmatched_text or '}}' in unmatched_text:
         return 'Template contains an invalid placeholder.'
-    unsupported = set(placeholders) - _SUPPORTED_PLACEHOLDERS
+    supported_placeholders = _SUPPORTED_PLACEHOLDERS_BY_TYPE.get(template_type)
+    if supported_placeholders is None:
+        return 'Select a valid attendance message template type.'
+    unsupported = set(placeholders) - supported_placeholders
     if unsupported:
         return f"Unsupported template placeholder(s): {', '.join(sorted(unsupported))}."
     if not {'student_name', 'students_name'}.intersection(placeholders):
@@ -30,6 +45,8 @@ def validate_absence_template(message_template, template_type):
         and 'absent_days' not in placeholders
     ):
         return 'Consecutive-absence templates must include {{absent_days}}.'
+    if template_type == 'monthly_report' and 'month_name' not in placeholders:
+        return 'Monthly-report templates must include {{month_name}}.'
     return None
 
 
