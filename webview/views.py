@@ -8,14 +8,14 @@ from django.conf import settings
 import json
 import traceback
 import nepali_datetime
-from datetime import timedelta
+from datetime import timedelta, time as dt_time
 from django.urls import reverse
 import logging
 from types import SimpleNamespace
 from sms.models import EduSession, SchoolBranch, SchoolGrade, Section, Subject, Student, StudentSession, Homework, MarkObtained, SchoolTerm, Teacher, TeacherSubjectAccess, BranchUser, LiveResult
 from grihakarya.models import HomeworkEntry, HomeworkEntryAuditLog, HomeworkTemplate
 from patro.models import CalendarEvent
-from concerns.models import Remark, Concern
+from concerns.models import Concern
 
 
 User = get_user_model()
@@ -1241,9 +1241,11 @@ def _get_parent_students(phone):
     Shared by the parent webviews so identity is resolved the same way as
     ``parent_homework`` / ``parent_attendance``: a signed token yields the
     parent's phone, and the phone maps back to students through the father /
-    mother / guardian phone fields. Returns ``(error, students, session)``
-    where ``error`` is a ``(title, message)`` tuple when the parent cannot
-    proceed, otherwise ``None``.
+    mother / guardian phone fields. Only students enrolled (``status=True``) in
+    the current academic session are returned, so learners from a previous
+    session never leak into the parent app. Returns ``(error, students,
+    session)`` where ``error`` is a ``(title, message)`` tuple when the parent
+    cannot proceed, otherwise ``None``.
     """
     current_session = get_current_session()
     if not current_session:
@@ -1260,7 +1262,9 @@ def _get_parent_students(phone):
             Q(mothers_phone=phone_int) |
             Q(guardian_phone=phone_int),
             status=True,
-        ).select_related('school').order_by('school__name', 'name')
+            studentsession__session=current_session,
+            studentsession__status=True,
+        ).distinct().select_related('school').order_by('school__name', 'name')
     )
     if not students:
         return (
@@ -1283,6 +1287,16 @@ def _bs_month_bounds(year_bs, month_bs):
     first_ad = nepali_datetime.date(year_bs, month_bs, 1).to_datetime_date()
     last_ad = nepali_datetime.date(year_bs, month_bs, last_day).to_datetime_date()
     return last_day, first_ad, last_ad
+
+
+def _bs_from_ad(ad_date):
+    """Convert an AD ``datetime.date`` to a ``nepali_datetime.date`` (or ``None``)."""
+    if not ad_date:
+        return None
+    try:
+        return nepali_datetime.date.from_datetime_date(ad_date)
+    except Exception:
+        return None
 
 
 def parent_calendar(request):
@@ -1337,26 +1351,38 @@ def parent_calendar(request):
             if (audiences & PARENT_AUDIENCES) or ev.affects_attendance:
                 events.append(ev)
 
-        # Month grid — mark days that carry an event / holiday.
+        # Published exam papers from the exam app, shown alongside events so
+        # parents see them here just like on the school calendar.
+        from exam.models import ExamRoutineSlot
+        slots = list(
+            ExamRoutineSlot.objects
+            .filter(
+                routine__school=school, routine__is_published=True,
+                exam_date__gte=ad_start, exam_date__lte=ad_end,
+            )
+            .select_related('grade', 'section')
+            .order_by('exam_date', 'start_time')
+        )
+        slot_dates = {s.exam_date for s in slots}
+
+        # Month grid — mark days that carry an event, exam paper or holiday.
         days_data = []
         for d in range(1, last_day + 1):
             ad_d = nepali_datetime.date(year_bs, month_bs, d).to_datetime_date()
             day_events = [ev for ev in events if ev.date_from <= ad_d <= ev.date_to]
             days_data.append({
                 'day': d,
-                'has_event': bool(day_events),
+                'has_event': bool(day_events) or ad_d in slot_dates,
                 'is_holiday': any(ev.affects_attendance for ev in day_events),
                 'is_today': (year_bs == today.year and month_bs == today.month and d == today.day),
             })
 
-        # Event list — BS date primary, AD date secondary.
-        event_list = []
+        # Event list — BS date primary, AD date secondary. Calendar events and
+        # exam papers are merged into one list ordered by date/time.
+        entries = []
         for ev in events:
-            try:
-                bs_from = nepali_datetime.date.from_datetime(ev.date_from)
-                bs_to = nepali_datetime.date.from_datetime(ev.date_to)
-            except Exception:
-                bs_from = bs_to = None
+            bs_from = ev.nepali_date_from or _bs_from_ad(ev.date_from)
+            bs_to = ev.nepali_date_to or _bs_from_ad(ev.date_to)
             if bs_from and bs_to and bs_from != bs_to:
                 bs_date_label = f"{bs_from.strftime('%d %b')} – {bs_to.strftime('%d %b %Y')}"
             elif bs_from:
@@ -1367,7 +1393,7 @@ def parent_calendar(request):
                 ad_date_label = ev.date_from.strftime('%d %b %Y')
             else:
                 ad_date_label = f"{ev.date_from.strftime('%d %b')} – {ev.date_to.strftime('%d %b %Y')}"
-            event_list.append({
+            entries.append(((ev.date_from, ev.start_time or dt_time.min), {
                 'title': ev.title,
                 'type': ev.get_event_type_display(),
                 'event_type': ev.event_type,
@@ -1377,7 +1403,22 @@ def parent_calendar(request):
                 'time_label': ev.time_label,
                 'scope_label': ev.scope_label,
                 'description': ev.description or '',
-            })
+            }))
+        for s in slots:
+            bs = s.nepali_exam_date or _bs_from_ad(s.exam_date)
+            entries.append(((s.exam_date, s.start_time or dt_time.min), {
+                'title': f"{s.subject_name} · {s.class_label}",
+                'type': 'Exam',
+                'event_type': 'exam',
+                'is_holiday': False,
+                'bs_date_label': bs.strftime('%d %b %Y') if bs else '',
+                'ad_date_label': s.exam_date.strftime('%d %b %Y'),
+                'time_label': s.time_label,
+                'scope_label': s.class_label,
+                'description': '',
+            }))
+        entries.sort(key=lambda t: t[0])
+        event_list = [d for _, d in entries]
 
         school_calendars.append({
             'school': school,
@@ -1411,7 +1452,10 @@ def parent_calendar(request):
 
 
 def parent_concerns(request):
-    """Parent-facing list of parent-visible remarks and recorded concerns."""
+    """Parent-facing list of recorded concerns for the parent's children.
+
+    Teacher remarks are internal-only and are deliberately not exposed here.
+    """
     phone = validate_webview_token(request, "parent")
     if not phone:
         return render(request, "webview/error.html", {
@@ -1435,25 +1479,6 @@ def parent_concerns(request):
             .select_related('grade', 'section')
             .first()
         )
-
-        remarks_qs = (
-            Remark.objects
-            .filter(
-                student=student, session=current_session,
-                active=True, visibility='parent_visible',
-            )
-            .select_related('subject')
-            .order_by('-remark_date', '-created_at')
-        )
-        remarks = [{
-            'date': r.remark_date,
-            'category': r.get_category_display(),
-            'severity': r.get_severity_display(),
-            'severity_key': r.severity,
-            'reason': r.reason,
-            'note': r.note,
-            'subject': r.subject.subject if r.subject else '',
-        } for r in remarks_qs]
 
         concerns_qs = (
             Concern.objects
@@ -1480,7 +1505,6 @@ def parent_concerns(request):
             'student': student,
             'grade': ss.grade.grade_name if ss and ss.grade else '',
             'section': ss.section.section if ss and ss.section else '',
-            'remarks': remarks,
             'concerns': concerns,
         })
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Concerns &amp; Remarks - Parent Portal</title>
+  <title>Concerns - Parent Portal</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.0.0-beta17/dist/css/tabler.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.36.0/tabler-icons.min.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -45,7 +45,7 @@
 
   <div class="header-bar">
     <div class="d-flex justify-content-between align-items-center">
-      <div><h4 class="mb-0 fw-bold">Concerns &amp; Remarks</h4><small class="opacity-75">Hamro School Portal</small></div>
+      <div><h4 class="mb-0 fw-bold">Concerns</h4><small class="opacity-75">Hamro School Portal</small></div>
       {% if parent_phone %}<span class="badge bg-white-lt text-dark px-2 py-1"><i class="ti ti-phone me-1"></i>{{ parent_phone }}</span>{% endif %}
     </div>
   </div>
@@ -99,25 +99,6 @@
             {% endfor %}
           {% else %}
             <div class="empty-state"><i class="ti ti-circle-check"></i>No concerns recorded.</div>
-          {% endif %}
-
-          <div class="section-title"><i class="ti ti-notes me-1"></i>Teacher Remarks</div>
-          {% if entry.remarks %}
-            {% for r in entry.remarks %}
-              <div class="item">
-                <div class="item-top">
-                  <h4 class="item-title">{{ r.category }}{% if r.subject %} &middot; {{ r.subject }}{% endif %}</h4>
-                  <span class="badge-pill {{ r.severity_key }}">{{ r.severity }}</span>
-                </div>
-                {% if r.reason %}<div class="item-desc">{{ r.reason }}</div>{% endif %}
-                {% if r.note %}<div class="item-desc">{{ r.note }}</div>{% endif %}
-                <div class="item-meta">
-                  <span><i class="ti ti-calendar me-1"></i>{{ r.date }} BS</span>
-                </div>
-              </div>
-            {% endfor %}
-          {% else %}
-            <div class="empty-state"><i class="ti ti-mood-smile"></i>No remarks for this student.</div>
           {% endif %}
         </div>
       {% endfor %}
