@@ -27,9 +27,9 @@
     .day-cell.today {outline: 2px solid #008877; outline-offset: 1px;}
     .day-cell .dot {position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); width: 5px; height: 5px; border-radius: 50%; background: #008877;}
     .day-cell.holiday .dot {background: #b45309;}
-    .legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: .7rem; color: #6c757d;}
-    .legend span {display: inline-flex; align-items: center; gap: 5px;}
-    .legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+    .cal-legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: .7rem; color: #6c757d;}
+    .cal-legend span {display: inline-flex; align-items: center; gap: 5px;}
+    .cal-legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
     .event-card {background: #fff; border: 0; border-radius: 16px; box-shadow: 0 3px 14px rgba(0,0,0,.05); margin-top: 12px; padding: 14px 16px;}
     .event-top {display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;}
     .event-title {font-size: .98rem; font-weight: 700; margin: 0; color: #1f2937;}
@@ -80,7 +80,7 @@
               </div>
             {% endfor %}
           </div>
-          <div class="legend">
+          <div class="cal-legend">
             <span><i style="background:#e6f3f2;border:1px solid #b7dcd6"></i>Event</span>
             <span><i style="background:#fff3cd;border:1px solid #f6dfae"></i>Holiday</span>
             <span><i style="background:#fff;border:2px solid #008877"></i>Today</span>

@@ -55,9 +55,9 @@
     .day-cell.absent {background: #fbdcdc; border-color: #f4c4c4; color: #842029;}
     .day-cell.informed {background: #fff0d1; border-color: #f6dfae; color: #7a4b00;}
     .day-cell.holiday {background: #fff3cd; border-color: #f6dfae; color: #5a4b00;}
-    .legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .7rem; color: #6c757d;}
-    .legend span {display: inline-flex; align-items: center; gap: 5px;}
-    .legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
+    .cal-legend {display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; font-size: .7rem; color: #6c757d;}
+    .cal-legend span {display: inline-flex; align-items: center; gap: 5px;}
+    .cal-legend i {width: 10px; height: 10px; border-radius: 3px; display: inline-block;}
     .empty-state {text-align: center; padding: 22px 16px; color: #6c757d;}
     .empty-state i {font-size: 2rem; display: block; margin-bottom: 6px;}
   </style>
@@ -161,7 +161,7 @@
                     <div class="day-cell {{ d.status }}" title="{{ d.weekday }} {{ d.day }} - {{ d.status_text }}">{{ d.day }}</div>
                   {% endfor %}
                 </div>
-                <div class="legend">
+                <div class="cal-legend">
                   <span><i style="background:#d1f5e0;border:1px solid #b7ead0"></i>Present</span>
                   <span><i style="background:#fbdcdc;border:1px solid #f4c4c4"></i>Absent</span>
                   <span><i style="background:#fff0d1;border:1px solid #f6dfae"></i>Informed</span>
