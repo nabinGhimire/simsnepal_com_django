@@ -7,6 +7,10 @@
 {% block title %}About Us | SIMS Nepal Student Management Software{% endblock %}
 {% block meta_description %}Learn about the mission, vision, and operational values of SIMS Nepal. Dedicated to
 digitalizing school administrative systems across Nepal.{% endblock %}
+{% block og_title %}About Us | SIMS Nepal Student Management Software{% endblock %}
+{% block og_description %}Our mission, vision, core values, and impact: SIMS Nepal digitalizes school administration across Nepal.{% endblock %}
+{% block twitter_title %}About Us | SIMS Nepal Student Management Software{% endblock %}
+{% block twitter_description %}Our mission, vision, core values, and impact: SIMS Nepal digitalizes school administration across Nepal.{% endblock %}
 
 {% block active_about %}active{% endblock %}
 
@@ -15,64 +19,79 @@ digitalizing school administrative systems across Nepal.{% endblock %}
 <!-- Hero Header -->
 <div class="page-container">
     <div class="page-header">
+        <span class="section-eyebrow">About Us</span>
         <h1>Streamlining Administration</h1>
         <p>SIMS Nepal is dedicated to bridging technology gaps in academic spaces, creating fast, simple, and secured
             portals for schools across Nepal.</p>
+        <div class="header-facts">
+            <span><i class="fa-solid fa-school"></i> 10+ Schools</span>
+            <span><i class="fa-solid fa-user-graduate"></i> 10,000+ Students</span>
+            <span><i class="fa-solid fa-location-dot"></i> Built in Nepal</span>
+        </div>
     </div>
 </div>
 
 <!-- Mission & Vision -->
-<section class="about-section">
-    <!-- <h2 class="about-section-title">Who We Are</h2>
-    <p class="about-section-subtitle">Built with purpose — empowering schools to transition from paper ledgers to a
-        secure, unified cloud framework.</p> -->
-
+<section class="about-section about-purpose">
     <div class="card-grid cols-2">
-        <div class="u-card wide-card">
-            <i class="fa-solid fa-bullseye u-card-icon"></i>
-            <h3>Our Mission</h3>
+        <article class="u-card wide-card purpose-card">
+            <div class="purpose-head">
+                <span class="purpose-icon"><i class="fa-solid fa-bullseye"></i></span>
+                <div>
+                    <span class="purpose-kicker">01 — Purpose</span>
+                    <h2 class="purpose-title">Our Mission</h2>
+                </div>
+            </div>
             <p>Our goal is to modernize educational administration in primary, secondary, and higher secondary schools
                 across Nepal. By transitioning legacy paper ledgers and fragmented offline files into a secure, fast,
                 and unified cloud framework, we help schools improve operational efficiency.</p>
             <p>Through our seamless SSO integration with the Hamro Business framework, school staff can securely share
                 user access permissions across administration, financials, and library systems effortlessly.</p>
-        </div>
+        </article>
 
-        <div class="u-card wide-card">
-            <i class="fa-solid fa-binoculars u-card-icon"></i>
-            <h3>Our Vision</h3>
+        <article class="u-card wide-card purpose-card">
+            <div class="purpose-head">
+                <span class="purpose-icon"><i class="fa-solid fa-binoculars"></i></span>
+                <div>
+                    <span class="purpose-kicker">02 — Direction</span>
+                    <h2 class="purpose-title">Our Vision</h2>
+                </div>
+            </div>
             <p>We envision a digitized future for Nepalese schools where academic statistics, grades, routines, and
                 presence metrics are immediately and securely accessible. Digital workflows enable administration
                 departments to focus less on records bureaucracy and more on improving classroom teaching standards.</p>
             <p>With highly robust local server hosting setups and lightweight, performance-optimized codes, our platform
                 loads instantly on mobile, tablet, and desktop systems even in low bandwidth environments.</p>
-        </div>
+        </article>
     </div>
 </section>
 
 <!-- Core Values -->
 <section class="about-section">
+    <span class="section-eyebrow">Core Values</span>
     <h2 class="about-section-title">Operational Core Values</h2>
     <p class="about-section-subtitle">The principles that guide every decision we make while building for Nepalese
         classrooms.</p>
 
-    <div class="card-grid cols-3">
-        <div class="u-card">
+    <div class="card-grid cols-3 values-grid">
+        <div class="u-card value-card">
+            <span class="value-num">01</span>
             <i class="fa-solid fa-gem u-card-icon fa-2x"></i>
-
             <h3>Simplicity</h3>
             <p>Designed with intuitive user interaction rules so teachers, office assistants, and parents can navigate
                 easily without specialized technical training.</p>
         </div>
 
-        <div class="u-card">
+        <div class="u-card value-card">
+            <span class="value-num">02</span>
             <i class="fa-solid fa-lock u-card-icon"></i>
             <h3>Security</h3>
             <p>Built with robust cryptographic checks and strict data isolation rules to ensure student records are kept
                 confidential and tamper-proof.</p>
         </div>
 
-        <div class="u-card">
+        <div class="u-card value-card">
+            <span class="value-num">03</span>
             <i class="fa-solid fa-landmark u-card-icon"></i>
             <h3>Sovereignty</h3>
             <p>Compliant with school board guidelines and municipal regulations set by the Ministry of Education in
@@ -83,11 +102,12 @@ digitalizing school administrative systems across Nepal.{% endblock %}
 
 <!-- Why Choose SIMS -->
 <section class="about-section">
+    <span class="section-eyebrow">Why SIMS</span>
     <h2 class="about-section-title">Why Choose SIMS Nepal</h2>
     <p class="about-section-subtitle">Discover the tangible advantages of adopting our next-generation educational
         management platform.</p>
 
-    <div class="card-grid cols-3">
+    <div class="card-grid cols-3 why-grid">
         <div class="u-card">
             <i class="fa-solid fa-satellite-dish u-card-icon"></i>
             <h3>Digital Environment</h3>
@@ -125,31 +145,44 @@ digitalizing school administrative systems across Nepal.{% endblock %}
 
 <!-- Our Impact -->
 <section class="about-section">
+    <span class="section-eyebrow">Our Impact</span>
     <h2 class="about-section-title">Our Impact</h2>
     <p class="about-section-subtitle">Real numbers that reflect our commitment to transforming education in Nepal.</p>
 
-    <div class="card-grid cols-3">
-        <div class="u-card stat-card">
+    <div class="card-grid cols-3 impact-grid">
+        <div class="u-card stat-card impact-card">
             <i class="fa-solid fa-user-graduate u-card-icon"></i>
-            <h3>10,000+ Students</h3>
+            <h3><span class="stat-value">10,000+</span><span class="stat-label">Students</span></h3>
             <p>Empowering thousands of learners across Nepal with digital records and seamless access to academic data.
             </p>
         </div>
 
-        <div class="u-card stat-card">
+        <div class="u-card stat-card impact-card">
             <i class="fa-solid fa-school u-card-icon"></i>
-            <h3>10+ Schools</h3>
+            <h3><span class="stat-value">10+</span><span class="stat-label">Schools</span></h3>
             <p>Modernizing educational administration for institutions across multiple districts and municipalities
                 nationwide.</p>
         </div>
 
-        <div class="u-card stat-card">
+        <div class="u-card stat-card impact-card">
             <i class="fa-solid fa-check-circle u-card-icon"></i>
-            <h3>Compliance Certified</h3>
+            <h3><span class="stat-label">Compliance Certified</span></h3>
             <p>Fully aligned with Ministry of Education standards and local municipal regulations for school management.
             </p>
         </div>
     </div>
 </section>
+
+<!-- Next step -->
+<div class="cta-band">
+    <div class="cta-band-text">
+        <h2>Want to see SIMS Nepal in action?</h2>
+        <p>Book a short walkthrough for your team. We will answer your questions.</p>
+    </div>
+    <div class="cta-band-actions">
+        <a href="{% url 'contact' %}" class="btn btn-primary">Talk to us</a>
+        <a href="{% url 'features' %}" class="btn btn-outline">Explore modules</a>
+    </div>
+</div>
 
 {% endblock %}

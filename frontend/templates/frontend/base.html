@@ -14,33 +14,39 @@
     <meta name="robots" content="index, follow">
 
     <!-- Icons -->
-    <link rel="icon" type="image/x-icon" href="{% block favicon %}/static/favicon.ico{% endblock %}">
-    <link rel="apple-touch-icon" href="{% block apple_touch_icon %}/static/apple-touch-icon.png{% endblock %}">
+    <link rel="icon" type="image/x-icon" href="{% block favicon %}/static/images/favicon.ico{% endblock %}">
+    <link rel="apple-touch-icon" href="{% block apple_touch_icon %}/static/images/logo.png{% endblock %}">
 
-    <!-- Canonical URL to prevent duplicate content indexing -->
-    <link rel="canonical" href="{{ request.build_absolute_uri }}">
+    <!-- Canonical URL (ignores query strings) -->
+    <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+    <meta name="theme-color" content="#008975">
 
     <!-- Open Graph (Facebook/LinkedIn) -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="{{ request.build_absolute_uri }}">
+    <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
     <meta property="og:title"
         content="{% block og_title %}SIMS Nepal - Student Information Management System{% endblock %}">
     <meta property="og:description"
-        content="Modern, fast, and feature-rich management software for schools and colleges across Nepal.">
+        content="{% block og_description %}Modern, fast, and feature-rich management software for schools and colleges across Nepal.{% endblock %}">
     <meta property="og:site_name" content="SIMS Nepal">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}/static/images/logo.png">
+    <meta property="og:image:alt" content="SIMS Nepal logo">
 
     <!-- Twitter Cards -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title"
         content="{% block twitter_title %}SIMS Nepal - Student Information Management System{% endblock %}">
     <meta name="twitter:description"
-        content="Modern, fast, and feature-rich management software for schools and colleges across Nepal.">
+        content="{% block twitter_description %}Modern, fast, and feature-rich management software for schools and colleges across Nepal.{% endblock %}">
+    <meta name="twitter:image" content="{{ request.scheme }}://{{ request.get_host }}/static/images/logo.png">
 
     <title>{% block title %}SIMS Nepal | Student Information Management System{% endblock %}</title>
 
     <!-- Premium Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
@@ -67,6 +73,15 @@
         "contactType": "sales and technical service",
         "email": "support@nobins.com"
       }
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "SIMS Nepal",
+      "url": "https://simsnepal.com/",
+      "inLanguage": "en"
     }
     </script>
 
@@ -123,7 +138,8 @@
             </div>
 
             <!-- Hamburger Button -->
-            <button class="menu-toggle" id="mobile-menu-toggle-btn" aria-label="Toggle Navigation Menu">
+            <button class="menu-toggle" id="mobile-menu-toggle-btn" aria-label="Toggle Navigation Menu"
+                aria-controls="main-navigation-links" aria-expanded="false">
                 <span></span>
                 <span></span>
                 <span></span>
@@ -184,21 +200,18 @@
 
         if (toggleBtn) {
             toggleBtn.addEventListener('click', () => {
-                const isNavVisible = navMenu.style.display === 'flex';
-                if (isNavVisible) {
-                    navMenu.style.display = 'none';
-                } else {
-                    navMenu.style.display = 'flex';
-                    navMenu.style.flexDirection = 'column';
-                    navMenu.style.position = 'absolute';
-                    navMenu.style.top = '100%';
-                    navMenu.style.left = '0';
-                    navMenu.style.width = '100%';
-                    navMenu.style.backgroundColor = 'rgba(255, 255, 255, 0.98)';
-                    navMenu.style.padding = '1.5rem';
-                    navMenu.style.borderBottom = '1px solid var(--panel-border)';
-                }
+                const isOpen = navMenu.classList.toggle('open');
+                toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             });
+        }
+
+        const siteHeader = document.getElementById('site-header-navbar');
+        if (siteHeader) {
+            const onScroll = () => {
+                siteHeader.classList.toggle('scrolled', window.scrollY > 8);
+            };
+            window.addEventListener('scroll', onScroll, { passive: true });
+            onScroll();
         }
     </script>
 </body>

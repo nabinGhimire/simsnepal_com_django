@@ -7,6 +7,10 @@
 {% block title %}Plans & Pricing | SIMS Nepal Student Management Software{% endblock %}
 {% block meta_description %}Explore modular pricing structures for SIMS Nepal. Basic, Standard, and Institutional
 packages designed for Nepalese educational spaces.{% endblock %}
+{% block og_title %}Plans & Pricing | SIMS Nepal Student Management Software{% endblock %}
+{% block og_description %}SIMS Nepal pricing plans: Academy Basic NPR 4,999, Standard Core NPR 9,999, and Institutional Suite NPR 19,999 per month.{% endblock %}
+{% block twitter_title %}Plans & Pricing | SIMS Nepal Student Management Software{% endblock %}
+{% block twitter_description %}SIMS Nepal pricing plans: Academy Basic NPR 4,999, Standard Core NPR 9,999, and Institutional Suite NPR 19,999 per month.{% endblock %}
 
 {% block active_pricing %}active{% endblock %}
 
@@ -14,14 +18,21 @@ packages designed for Nepalese educational spaces.{% endblock %}
 
 <div class="page-container">
     <div class="page-header">
+        <span class="section-eyebrow">Pricing</span>
         <h1>Transparent Modular Pricing</h1>
         <p>Simple, predictable billing scales with school enrollment levels. Choose the perfect operational features for
             your institution.</p>
+        <div class="header-facts">
+            <span><i class="fa-solid fa-layer-group"></i> 3 Plans</span>
+            <span><i class="fa-solid fa-coins"></i> NPR Pricing</span>
+            <span><i class="fa-solid fa-calendar"></i> Monthly Billing</span>
+        </div>
     </div>
 
     <div class="pricing-grid">
         <!-- Basic -->
         <div class="pricing-card">
+            <span class="plan-icon"><i class="fa-solid fa-seedling"></i></span>
             <h2 class="plan-name">Academy Basic</h2>
             <div class="plan-price">NPR 4,999<span>/mo</span></div>
 
@@ -41,6 +52,7 @@ packages designed for Nepalese educational spaces.{% endblock %}
         <!-- Standard (Premium) -->
         <div class="pricing-card premium">
             <div class="premium-badge">Popular</div>
+            <span class="plan-icon"><i class="fa-solid fa-rocket"></i></span>
             <h2 class="plan-name">Standard Core</h2>
             <div class="plan-price">NPR 9,999<span>/mo</span></div>
 
@@ -59,6 +71,7 @@ packages designed for Nepalese educational spaces.{% endblock %}
 
         <!-- Enterprise -->
         <div class="pricing-card">
+            <span class="plan-icon"><i class="fa-solid fa-building-columns"></i></span>
             <h2 class="plan-name">Institutional Suite</h2>
             <div class="plan-price">NPR 19,999<span>/mo</span></div>
 
@@ -74,6 +87,19 @@ packages designed for Nepalese educational spaces.{% endblock %}
 
             <a href="{% url 'contact' %}" class="btn btn-outline" style="width: 100%;">Contact Enterprise</a>
         </div>
+    </div>
+
+</div>
+
+<!-- Next step -->
+<div class="cta-band">
+    <div class="cta-band-text">
+        <h2>Not sure which plan fits?</h2>
+        <p>Send us your student count. We will suggest the right plan for your school.</p>
+    </div>
+    <div class="cta-band-actions">
+        <a href="{% url 'contact' %}" class="btn btn-primary">Talk to us</a>
+        <a href="{% url 'features' %}" class="btn btn-outline">Explore modules</a>
     </div>
 </div>
 {% endblock %}

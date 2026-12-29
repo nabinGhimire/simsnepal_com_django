@@ -3,6 +3,10 @@
 {% block title %}SIMS Nepal | Modern Student Information Management System{% endblock %}
 {% block meta_description %}Welcome to SIMS Nepal: The modern, cloud-based Student Information Management System
 empowering schools and colleges with unified academic excellence.{% endblock %}
+{% block og_title %}SIMS Nepal | Modern Student Information Management System{% endblock %}
+{% block og_description %}Cloud-based school management for Nepal: student records, attendance, exams, billing, timetable, and HRMS in one platform.{% endblock %}
+{% block twitter_title %}SIMS Nepal | Modern Student Information Management System{% endblock %}
+{% block twitter_description %}Cloud-based school management for Nepal: student records, attendance, exams, billing, timetable, and HRMS in one platform.{% endblock %}
 
 
 {% block active_home %}active{% endblock %}
@@ -14,6 +18,7 @@ empowering schools and colleges with unified academic excellence.{% endblock %}
 <!-- Hero Section -->
 <section class="hero-section" id="sims-hero-banner">
     <div class="hero-text">
+        <span class="section-eyebrow">School Management in Nepal</span>
         <h1>Unifying Academic Excellence</h1>
         <p>A highly unified Student Information Management System built to optimize institutional administration,
             academic scheduling, student portals, and financial structures.</p>
@@ -30,33 +35,67 @@ empowering schools and colleges with unified academic excellence.{% endblock %}
     </div>
 
     <div class="mockup-container">
-        <div class="mockup-card">
+        <div class="mockup-card" aria-hidden="true">
             <div class="mockup-header">
                 <span class="mockup-dot"></span>
                 <span class="mockup-dot"></span>
                 <span class="mockup-dot"></span>
+                <span class="mockup-url">SIMS Nepal · Panel</span>
             </div>
-            <div class="mockup-line short"
-                style="background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)); height: 12px; margin-bottom: 2rem;">
-            </div>
-            <div class="mockup-line long"></div>
-            <div class="mockup-line medium"></div>
-            <div class="mockup-line long" style="margin-bottom: 2rem;"></div>
-
-            <div style="display: flex; gap: 1rem;">
-                <div
-                    style="flex: 1; height: 60px; background: rgba(0, 137, 117, 0.01); border: 1px solid var(--panel-border); border-radius: 8px;">
+            <div class="mockup-body">
+                <div class="mockup-side">
+                    <i class="fa-solid fa-user-graduate"></i>
+                    <i class="fa-solid fa-book-open"></i>
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <i class="fa-solid fa-receipt"></i>
                 </div>
-                <div
-                    style="flex: 1; height: 60px; background: rgba(0, 137, 117, 0.01); border: 1px solid var(--panel-border); border-radius: 8px;">
+                <div class="mockup-main">
+                    <div class="mockup-title">
+                        <strong>Dashboard</strong>
+                        <span class="mockup-chip">2083 · Term I</span>
+                    </div>
+                    <div class="mockup-stats">
+                        <div class="mockup-stat"><b>1,248</b><i>Students</i></div>
+                        <div class="mockup-stat alt"><b>94%</b><i>Present today</i></div>
+                    </div>
+                    <p class="mockup-caption">Attendance this week</p>
+                    <div class="mockup-chart">
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
+                    <div class="mockup-rows">
+                        <div><span class="mockup-row-ic"><i class="fa-solid fa-circle-check"></i></span>Exam routine published</div>
+                        <div><span class="mockup-row-ic"><i class="fa-solid fa-receipt"></i></span>Fee invoice #1042 paid</div>
+                        <div><span class="mockup-row-ic"><i class="fa-solid fa-comment-dots"></i></span>Absent SMS sent to parents</div>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
+<!-- Module Quick Links -->
+<section class="home-section module-strip-section" id="sims-module-strip">
+    <span class="section-eyebrow">Modules</span>
+    <h2 class="home-section-title">Ten Modules, One Platform</h2>
+    <p class="home-section-subtitle">Every school workflow has its own module. Open any module to see what it does.</p>
+
+    <div class="module-strip">
+        <a href="{% url 'features' %}#student" class="module-chip"><i class="fa-solid fa-user-graduate"></i>Student</a>
+        <a href="{% url 'features' %}#grihakarya" class="module-chip"><i class="fa-solid fa-book-open"></i>Grihakarya</a>
+        <a href="{% url 'features' %}#attendance" class="module-chip"><i class="fa-solid fa-calendar-check"></i>Attendance</a>
+        <a href="{% url 'features' %}#concernms" class="module-chip"><i class="fa-solid fa-comment-dots"></i>ConcernMS</a>
+        <a href="{% url 'features' %}#exam" class="module-chip"><i class="fa-solid fa-file-pen"></i>Exam</a>
+        <a href="{% url 'features' %}#cas" class="module-chip"><i class="fa-solid fa-clipboard-check"></i>CAS</a>
+        <a href="{% url 'features' %}#billing" class="module-chip"><i class="fa-solid fa-receipt"></i>Billing</a>
+        <a href="{% url 'features' %}#calendar" class="module-chip"><i class="fa-solid fa-calendar-days"></i>Calendar</a>
+        <a href="{% url 'features' %}#timetable" class="module-chip"><i class="fa-solid fa-table-cells-large"></i>Timetable</a>
+        <a href="{% url 'features' %}#hrms" class="module-chip"><i class="fa-solid fa-users"></i>HRMS</a>
+    </div>
+</section>
+
 <!-- Brief Features Highlights -->
 <section class="home-section" id="sims-brief-features">
+    <span class="section-eyebrow">Features</span>
     <h2 class="home-section-title">Engineered for Nepalese Classrooms</h2>
     <p class="home-section-subtitle">SIMS Nepal provides complete cloud-based management for secondary schools and
         higher institutions across local municipal wards.</p>
@@ -90,6 +129,7 @@ empowering schools and colleges with unified academic excellence.{% endblock %}
 
 <!-- Digital Infrastructure Section -->
 <section class="home-section" id="sims-digital-infrastructure">
+    <span class="section-eyebrow">Why SIMS</span>
     <h2 class="home-section-title">Transform Digital Infrastructure</h2>
     <p class="home-section-subtitle">Discover the tangible benefits of our next generation educational platform built
         specifically for Nepalese schools.</p>
@@ -126,4 +166,36 @@ empowering schools and colleges with unified academic excellence.{% endblock %}
         </div>
     </div>
 </section>
+
+<!-- Next step -->
+<div class="cta-band">
+    <div class="cta-band-text">
+        <h2>Bring your school onto one platform</h2>
+        <p>Talk to our team. We will show you how SIMS Nepal fits your school.</p>
+    </div>
+    <div class="cta-band-actions">
+        <a href="{% url 'contact' %}" class="btn btn-primary">Talk to us</a>
+        <a href="{% url 'pricing' %}" class="btn btn-outline">See pricing</a>
+    </div>
+</div>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "SIMS Nepal",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Web",
+  "url": "https://simsnepal.com/",
+  "description": "School management software for Nepal with student records, attendance, exams, billing, timetable, HRMS, and more.",
+  "offers": {
+    "@type": "AggregateOffer",
+    "priceCurrency": "NPR",
+    "lowPrice": "4999",
+    "highPrice": "19999",
+    "offerCount": "3",
+    "url": "https://simsnepal.com/pricing/"
+  }
+}
+</script>
 {% endblock %}

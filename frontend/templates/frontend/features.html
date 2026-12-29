@@ -6,8 +6,11 @@
 {% endblock %}
 
 {% block title %}System Features | SIMS Nepal Student Management Software{% endblock %}
-{% block meta_description %}Discover features of SIMS Nepal. Explore Academics, Routine Schedule planning, Attendance,
-and secure Hamro SSO identity management details.{% endblock %}
+{% block meta_description %}Discover the modules of SIMS Nepal: Student, Grihakarya, Attendance, ConcernMS, Exam, CAS, Billing, Calendar, Timetable, and HRMS.{% endblock %}
+{% block og_title %}System Features | SIMS Nepal Student Management Software{% endblock %}
+{% block og_description %}Explore all 10 SIMS Nepal modules: Student, Grihakarya, Attendance, ConcernMS, Exam, CAS, Billing, Calendar, Timetable, and HRMS.{% endblock %}
+{% block twitter_title %}System Features | SIMS Nepal Student Management Software{% endblock %}
+{% block twitter_description %}Explore all 10 SIMS Nepal modules: Student, Grihakarya, Attendance, ConcernMS, Exam, CAS, Billing, Calendar, Timetable, and HRMS.{% endblock %}
 
 {% block active_features %}active{% endblock %}
 
@@ -15,192 +18,279 @@ and secure Hamro SSO identity management details.{% endblock %}
 
 <div class="page-container">
     <div class="page-header">
+        <span class="section-eyebrow">Features</span>
         <h1>Engineered System Modules</h1>
         <p>A completely integrated management suite designed to satisfy both general administrative and educational
             workflows.</p>
+        <div class="header-facts">
+            <span><i class="fa-solid fa-layer-group"></i> 10 Modules</span>
+            <span><i class="fa-solid fa-star"></i> 3 Core Modules</span>
+            <span><i class="fa-solid fa-cloud"></i> Cloud-Based</span>
+        </div>
     </div>
 
-    <!-- Feature Block 1: Academics -->
-    <div class="feature-block">
+    <!-- Filter tabs -->
+    <div class="module-filter" role="group" aria-label="Filter modules by group">
+        <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All <span>10</span></button>
+        <button type="button" class="filter-btn" data-filter="core" aria-pressed="false">Core <span>3</span></button>
+        <button type="button" class="filter-btn" data-filter="classroom" aria-pressed="false">Classroom <span>3</span></button>
+        <button type="button" class="filter-btn" data-filter="operations" aria-pressed="false">Operations <span>4</span></button>
+    </div>
 
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-graduation-cap u-card-icon"></i>
-            <h4>Academics & Grading</h4>
-            <span>Module #01</span>
-        </div>
+    <!-- Module cards -->
+    <div class="module-grid">
 
-        <div class="feature-info">
-            <h2>Unified Classroom Parameters</h2>
-            <p>Maintain detailed course records, assignments, evaluation markers, and standard class grading schemas.
-                Easily record final exam results, compile GPA parameters, and generate beautiful transcripts compliant
-                with national standards in Nepal.</p>
-            <div class="feature-tags">
-                <span class="tag">Transcripts</span>
-                <span class="tag">GPA Calculations</span>
-                <span class="tag">Grade Ledgers</span>
-                <span class="tag">Term Configurations</span>
+        <!-- Module 1: Student -->
+        <article class="module-card is-core" id="student" data-group="core">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-user-graduate"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #01</span>
+                    <h2>Student</h2>
+                </div>
+                <span class="core-badge">Core</span>
             </div>
-        </div>
-    </div>
+            <p class="module-sub">Student Records &amp; Profiles</p>
+            <p class="module-desc">Maintain digital files of every student, including home addresses, guardian contacts,
+                registration identifiers, marks history, grades, sections, and subjects. Send bulk SMS bulletins to
+                parents and groups from one place.</p>
+            <div class="feature-tags">
+                <span class="tag">Student Profiles</span>
+                <span class="tag">Guardian Contacts</span>
+                <span class="tag">Bulk SMS</span>
+                <span class="tag">Core Module</span>
+            </div>
+        </article>
 
-    <!-- Feature Block 2: Attendance -->
-    <div class="feature-block reverse">
-        <div class="feature-info">
-            <h2>Attendance Control System</h2>
-            <p>Record daily presence parameters for students and staff. Set automated notification templates to notify
-                parent phone numbers in real-time when children are marked absent. Generate monthly percentage
-                aggregates automatically for review.</p>
+        <!-- Module 2: Grihakarya -->
+        <article class="module-card" id="grihakarya" data-group="classroom">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-book-open"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #02</span>
+                    <h2>Grihakarya</h2>
+                </div>
+            </div>
+            <p class="module-sub">Homework Management</p>
+            <p class="module-desc">Create and publish daily homework for each grade, section, and subject. Save reusable
+                homework templates, edit entries with a full history log, and track homework-related complaints from
+                parents.</p>
+            <div class="feature-tags">
+                <span class="tag">Daily Homework</span>
+                <span class="tag">Templates</span>
+                <span class="tag">Edit History</span>
+                <span class="tag">Parent Complaints</span>
+            </div>
+        </article>
+
+        <!-- Module 3: Attendance -->
+        <article class="module-card" id="attendance" data-group="classroom">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-calendar-check"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #03</span>
+                    <h2>Attendance</h2>
+                </div>
+            </div>
+            <p class="module-sub">Attendance Control System</p>
+            <p class="module-desc">Record daily presence parameters for students and staff. Set automated notification
+                templates to notify parent phone numbers in real-time when children are marked absent. Generate
+                monthly percentage aggregates automatically for review.</p>
             <div class="feature-tags">
                 <span class="tag">Real-Time SMS</span>
                 <span class="tag">Daily Logs</span>
                 <span class="tag">Holiday Calendars</span>
                 <span class="tag">Monthly Reports</span>
             </div>
-        </div>
+        </article>
 
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-calendar-check u-card-icon"></i>
-            <h4>Live Attendance</h4>
-            <span>Module #02</span>
-        </div>
-    </div>
-
-    <!-- Feature Block 3: SSO -->
-
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-key u-card-icon"></i>
-            <h4>Hamro SSO System</h4>
-            <span>Module #03</span>
-        </div>
-
-        <div class="feature-info">
-            <h2>SSO Integration & Portals</h2>
-            <p>SSO integration with Hamro Business. Log in safely using a single partner account to access student
-                parameters. Automatically pull user avatars, phone logs, and credentials, maintaining secure
-                cross-domain session parameters.</p>
-            <div class="feature-tags">
-                <span class="tag">HMAC Signatures</span>
-                <span class="tag">Single Sign-On</span>
-                <span class="tag">Token Expiry Validation</span>
-                <span class="tag">Encrypted Payload</span>
+        <!-- Module 4: ConcernMS -->
+        <article class="module-card is-core" id="concernms" data-group="core">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-comment-dots"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #04</span>
+                    <h2>ConcernMS</h2>
+                </div>
+                <span class="core-badge">Core</span>
             </div>
-        </div>
-    </div>
-    <!-- Feature Block 4: Financial Management -->
-
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-chart-line u-card-icon"></i>
-            <h4>Financial Management</h4>
-            <span>Module #04</span>
-        </div>
-
-        <div class="feature-info">
-            <h2>Budgeting &amp; Accounting</h2>
-            <p>Manage school budgets, tuition fees, payroll, and generate financial statements. Supports multi‑currency
-                and automated billing cycles.</p>
+            <p class="module-sub">Remarks &amp; Concerns</p>
+            <p class="module-desc">Teachers record student remarks by category. Staff can escalate a remark into a
+                formal, parent-facing concern, assign it, update its status, and keep a communication log until it is
+                resolved.</p>
             <div class="feature-tags">
-                <span class="tag">Invoicing</span>
-                <span class="tag">Expense Tracking</span>
-                <span class="tag">Financial Reports</span>
-                <span class="tag">Coming Soon</span>
+                <span class="tag">Remarks</span>
+                <span class="tag">Escalation</span>
+                <span class="tag">Status Tracker</span>
+                <span class="tag">Parent Visible</span>
+                <span class="tag">Core Module</span>
             </div>
-        </div>
-    </div>
+        </article>
 
-    <!-- Feature Block 5: Library &amp; Resource Management -->
-    <div class="feature-block reverse">
-        <div class="feature-info">
-            <h2>Library &amp; Resource Management</h2>
-            <p>Catalog books, digital assets, and equipment. Enables borrowing, returns, reservation queues, and
-                integrates with RFID scanners.</p>
+        <!-- Module 5: Exam -->
+        <article class="module-card is-core" id="exam" data-group="core">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-file-pen"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #05</span>
+                    <h2>Exam</h2>
+                </div>
+                <span class="core-badge">Core</span>
+            </div>
+            <p class="module-sub">Exams, Results &amp; Ledgers</p>
+            <p class="module-desc">Plan exam routines and terms, set full marks, enter marks subject-wise, and calculate
+                weighted results. Print marks input forms, grade sheets, entrance cards, and grade ledgers, then
+                publish results for students.</p>
             <div class="feature-tags">
-                <span class="tag">Cataloguing</span>
-                <span class="tag">Borrowing System</span>
-                <span class="tag">Digital Resources</span>
-                <span class="tag">Coming Soon</span>
+                <span class="tag">Exam Routines</span>
+                <span class="tag">Marks Entry</span>
+                <span class="tag">Weighted Results</span>
+                <span class="tag">Result Publishing</span>
+                <span class="tag">Core Module</span>
             </div>
-        </div>
+        </article>
 
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-book u-card-icon"></i>
-            <h4>Library Management</h4>
-            <span>Module #05</span>
-        </div>
-    </div>
-    <div class="feature-block reverse">
-        <div class="feature-info">
-            <h2>Human Resource Management</h2>
-            <p>Upcoming HR module for staff management, attendance, payroll integration, and performance tracking.</p>
+        <!-- Module 6: CAS -->
+        <article class="module-card" id="cas" data-group="classroom">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-clipboard-check"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #06</span>
+                    <h2>CAS</h2>
+                </div>
+            </div>
+            <p class="module-sub">Continuous Assessment System</p>
+            <p class="module-desc">Enable CAS for selected grades. CAS grading rules are fixed by the government, and
+                other grades in the same session continue with the standard exam calculation.</p>
             <div class="feature-tags">
-                <span class="tag">Coming Soon</span>
+                <span class="tag">Grade Selection</span>
+                <span class="tag">Government Rules</span>
+                <span class="tag">Mixed Grading</span>
+                <span class="tag">Result Ready</span>
             </div>
-        </div>
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-users u-card-icon"></i>
-            <h4>HR Management</h4>
-            <span>Module #08</span>
-        </div>
-    </div>
-    <!-- Feature Block 6: Reporting &amp; Analytics -->
+        </article>
 
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-chart-pie u-card-icon"></i>
-            <h4>Reporting &amp; Analytics</h4>
-            <span>Module #06</span>
-        </div>
-
-        <div class="feature-info">
-            <h2>Data Insights &amp; Dashboards</h2>
-            <p>Customizable reports, real‑time dashboards, and data export for strategic decision making. Includes
-                role‑based access.</p>
+        <!-- Module 7: Billing -->
+        <article class="module-card" id="billing" data-group="operations">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-receipt"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #07</span>
+                    <h2>Billing</h2>
+                </div>
+            </div>
+            <p class="module-sub">Fees &amp; Billing</p>
+            <p class="module-desc">Define fee heads, fee structures, and student discounts. Create invoices, record
+                payments, download receipts, and track outstanding dues with reports.</p>
             <div class="feature-tags">
-                <span class="tag">KPIs</span>
-                <span class="tag">Export CSV</span>
-                <span class="tag">Custom Reports</span>
+                <span class="tag">Invoices</span>
+                <span class="tag">Payments</span>
+                <span class="tag">Receipts</span>
+                <span class="tag">Outstanding Dues</span>
             </div>
-        </div>
+        </article>
+
+        <!-- Module 8: Calendar -->
+        <article class="module-card" id="calendar" data-group="operations">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-calendar-days"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #08</span>
+                    <h2>Calendar</h2>
+                </div>
+            </div>
+            <p class="module-sub">BS Academic Calendar</p>
+            <p class="module-desc">Plan the school year on a Nepali (BS) calendar. Add events for selected grades,
+                sections, or audiences, and edit or remove them at any time.</p>
+            <div class="feature-tags">
+                <span class="tag">BS Dates</span>
+                <span class="tag">School Events</span>
+                <span class="tag">Grade Scopes</span>
+                <span class="tag">Holidays</span>
+            </div>
+        </article>
+
+        <!-- Module 9: Timetable -->
+        <article class="module-card" id="timetable" data-group="operations">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-table-cells-large"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #09</span>
+                    <h2>Timetable</h2>
+                </div>
+            </div>
+            <p class="module-sub">Timetable Builder</p>
+            <p class="module-desc">Build class and teacher timetables with shifts, schedule profiles, period times, and
+                versions. Manage exceptions, holidays, and substitutions when staff are absent.</p>
+            <div class="feature-tags">
+                <span class="tag">Class Grids</span>
+                <span class="tag">Teacher Grids</span>
+                <span class="tag">Shifts</span>
+                <span class="tag">Substitutions</span>
+            </div>
+        </article>
+
+        <!-- Module 10: HRMS -->
+        <article class="module-card" id="hrms" data-group="operations">
+            <div class="module-head">
+                <span class="module-icon"><i class="fa-solid fa-users"></i></span>
+                <div class="module-title">
+                    <span class="module-kicker">Module #10</span>
+                    <h2>HRMS</h2>
+                </div>
+            </div>
+            <p class="module-sub">Human Resource Management</p>
+            <p class="module-desc">Keep staff profiles, documents, custom roles, and groups. Track staff attendance from
+                biometric devices, review daily, monthly, and yearly reports, and export them to Excel.</p>
+            <div class="feature-tags">
+                <span class="tag">Staff Profiles</span>
+                <span class="tag">Biometric Attendance</span>
+                <span class="tag">Reports</span>
+                <span class="tag">Excel Export</span>
+            </div>
+        </article>
+
     </div>
 
+    <p class="filter-empty" id="filter-empty" hidden>No modules in this group.</p>
 </div>
-    <!-- Feature Block 7: Homework Management -->
 
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-file-lines u-card-icon"></i>
-            <h4>Homework Management</h4>
-            <span>Module #09</span>
-        </div>
-
-        <div class="feature-info">
-            <h2>Assignments & Tracking</h2>
-            <p>Create, distribute, and collect homework assignments digitally. Set deadlines, track submission status, and send automated reminders to students and parents. Integrated with grading schemas for seamless score entry.</p>
-            <div class="feature-tags">
-                <span class="tag">Assignment Sheets</span>
-                <span class="tag">Due Dates</span>
-                <span class="tag">Submission Status</span>
-                <span class="tag">Reminder Notifications</span>
-            </div>
-        </div>
+<!-- Next step -->
+<div class="cta-band">
+    <div class="cta-band-text">
+        <h2>See how these modules fit your school</h2>
+        <p>Tell us about your school. We will show you the modules that match your workflow.</p>
     </div>
-
-    <!-- Feature Block 8: Complaint Management System -->
-    <div class="feature-block reverse">
-        <div class="feature-info">
-            <h2>Complaint Management</h2>
-            <p>Record and resolve student and parent complaints or grievances. Track complaint status, assign to staff, and maintain resolution histories. Ensures accountability and timely follow-up for all academic and administrative concerns.</p>
-            <div class="feature-tags">
-                <span class="tag">Grievance Log</span>
-                <span class="tag">Staff Assignment</span>
-                <span class="tag">Resolution Tracker</span>
-                <span class="tag">Parent Notifications</span>
-            </div>
-        </div>
-        <div class="feature-icon-box">
-            <i class="fa-solid fa-user-clock u-card-icon"></i>
-            <h4>System Module</h4>
-            <span>Module #10</span>
-        </div>
+    <div class="cta-band-actions">
+        <a href="{% url 'contact' %}" class="btn btn-primary">Talk to us</a>
+        <a href="{% url 'pricing' %}" class="btn btn-outline">See pricing</a>
     </div>
+</div>
 
-</div>
-</div>
+<script>
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const moduleCards = document.querySelectorAll('.module-card');
+    const emptyNote = document.getElementById('filter-empty');
+
+    filterButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            const group = button.dataset.filter;
+            let shown = 0;
+
+            filterButtons.forEach(other => {
+                const isActive = other === button;
+                other.classList.toggle('active', isActive);
+                other.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+            });
+
+            moduleCards.forEach(card => {
+                const matches = group === 'all' || card.dataset.group === group;
+                card.classList.toggle('is-hidden', !matches);
+                if (matches) shown += 1;
+            });
+
+            if (emptyNote) emptyNote.hidden = shown > 0;
+        });
+    });
+</script>
 {% endblock %}

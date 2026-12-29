@@ -4,6 +4,10 @@
 {% block title %}Common FAQs | SIMS Nepal Student Management Software{% endblock %}
 {% block meta_description %}Find answers to frequently asked questions about SIMS Nepal. Learn about Hamro SSO
 integrations, student records security, and billing guidelines.{% endblock %}
+{% block og_title %}Common FAQs | SIMS Nepal Student Management Software{% endblock %}
+{% block og_description %}Answers about Hamro SSO login, student data security, attendance SMS alerts, and custom pricing for schools in Nepal.{% endblock %}
+{% block twitter_title %}Common FAQs | SIMS Nepal Student Management Software{% endblock %}
+{% block twitter_description %}Answers about Hamro SSO login, student data security, attendance SMS alerts, and custom pricing for schools in Nepal.{% endblock %}
 
 {% block active_faq %}active{% endblock %}
 {% block extra_css %}
@@ -13,19 +17,20 @@ integrations, student records security, and billing guidelines.{% endblock %}
 
 <div class="page-container">
     <div class="page-header">
+        <span class="section-eyebrow">FAQ</span>
         <h1>Frequently Asked Queries</h1>
         <p>Find answers to common integration, support, and administrative questions about our school portals.</p>
     </div>
 
     <div class="faq-list">
         <!-- FAQ 1 -->
-        <div class="faq-item">
-            <div class="faq-question">
+        <div class="faq-item open">
+            <div class="faq-question" role="button" tabindex="0" aria-expanded="true" aria-controls="faq-answer-1">
                 <h2 style="font-size: inherit; font-weight: inherit; margin: 0;">How does Hamro Business SSO login
                     operate?</h2>
                 <div class="faq-toggle-icon">+</div>
             </div>
-            <div class="faq-answer">
+            <div class="faq-answer" id="faq-answer-1">
                 <p>SIMS Nepal integrates directly with the Hamro Business SSO architecture. When clicking 'SSO Partner
                     Login', you are securely redirected to the central authentication domain. Once successfully logged
                     in, our system validates the session payload using robust HMAC cryptographic keys and
@@ -35,12 +40,12 @@ integrations, student records security, and billing guidelines.{% endblock %}
 
         <!-- FAQ 2 -->
         <div class="faq-item">
-            <div class="faq-question">
+            <div class="faq-question" role="button" tabindex="0" aria-expanded="false" aria-controls="faq-answer-2">
                 <h2 style="font-size: inherit; font-weight: inherit; margin: 0;">Is student record data private and
                     secure?</h2>
                 <div class="faq-toggle-icon">+</div>
             </div>
-            <div class="faq-answer">
+            <div class="faq-answer" id="faq-answer-2">
                 <p>Absolutely. Academic transcript data, student registration keys, and contact records are securely
                     isolated. Our hosting systems use industry-standard SSL/TLS configurations, daily backups, and
                     robust permission check matrices to ensure data remains strictly confidential.</p>
@@ -49,12 +54,12 @@ integrations, student records security, and billing guidelines.{% endblock %}
 
         <!-- FAQ 3 -->
         <div class="faq-item">
-            <div class="faq-question">
+            <div class="faq-question" role="button" tabindex="0" aria-expanded="false" aria-controls="faq-answer-3">
                 <h2 style="font-size: inherit; font-weight: inherit; margin: 0;">Can parents track attendance updates
                     via SMS?</h2>
                 <div class="faq-toggle-icon">+</div>
             </div>
-            <div class="faq-answer">
+            <div class="faq-answer" id="faq-answer-3">
                 <p>Yes. Our attendance module features automated real-time SMS pipelines. When administrative staff
                     marks a student absent, our system can instantly send absent bulletins to saved parent/guardian
                     phone logs, helping maintain excellent school-home transparency.</p>
@@ -63,12 +68,12 @@ integrations, student records security, and billing guidelines.{% endblock %}
 
         <!-- FAQ 4 -->
         <div class="faq-item">
-            <div class="faq-question">
+            <div class="faq-question" role="button" tabindex="0" aria-expanded="false" aria-controls="faq-answer-4">
                 <h2 style="font-size: inherit; font-weight: inherit; margin: 0;">Does the pricing plan support custom
                     municipal needs?</h2>
                 <div class="faq-toggle-icon">+</div>
             </div>
-            <div class="faq-answer">
+            <div class="faq-answer" id="faq-answer-4">
                 <p>Yes. If you represent regional government ward schools or require specific grading reports mapped to
                     Nepalese secondary education outlines, reach out via our contact inquiry module. We offer customized
                     packages and dedicated local assistance.</p>
@@ -78,11 +83,73 @@ integrations, student records security, and billing guidelines.{% endblock %}
 </div>
 
 <script>
+    const faqItems = document.querySelectorAll('.faq-item');
+
     document.querySelectorAll('.faq-question').forEach(button => {
-        button.addEventListener('click', () => {
+        const toggleItem = () => {
             const item = button.parentElement;
-            item.classList.toggle('open');
+            const willOpen = !item.classList.contains('open');
+
+            faqItems.forEach(other => {
+                other.classList.remove('open');
+                const otherButton = other.querySelector('.faq-question');
+                if (otherButton) otherButton.setAttribute('aria-expanded', 'false');
+            });
+
+            if (willOpen) {
+                item.classList.add('open');
+                button.setAttribute('aria-expanded', 'true');
+            }
+        };
+
+        button.addEventListener('click', toggleItem);
+        button.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                toggleItem();
+            }
         });
     });
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How does Hamro Business SSO login operate?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "SIMS Nepal integrates directly with the Hamro Business SSO architecture. When you click SSO Partner Login, you are redirected to the central authentication domain. After a successful login, the system validates the session and opens your portal account."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is student record data private and secure?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Academic records, student registration keys, and contact records are securely isolated. Our hosting uses industry-standard SSL/TLS, daily backups, and permission checks to keep data confidential."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can parents track attendance updates via SMS?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. When staff mark a student absent, the attendance module can send real-time SMS alerts to saved parent or guardian phone numbers."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the pricing plan support custom municipal needs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Government ward schools and schools that need grading reports mapped to Nepalese secondary education outlines can request a custom package through our contact page."
+      }
+    }
+  ]
+}
 </script>
 {% endblock %}
