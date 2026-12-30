@@ -72,6 +72,15 @@
         </select>
       </div>
       <div>
+        <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Grade</label>
+        <select name="grade" class="att-input">
+          <option value="">All</option>
+          {% for g in grades %}
+          <option value="{{ g.id }}" {% if selected_grade == g.id|stringformat:"s" %}selected{% endif %}>{{ g.grade_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
         <label style="font-size:0.7rem;font-weight:700;color:var(--att-text-muted);display:block;margin-bottom:3px;">Created By</label>
         <select name="teacher" class="att-input">
           <option value="">All</option>
@@ -105,7 +114,10 @@
         <tr>
           <td>
             <a href="{% url 'concerns:student_concerns' c.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ c.student.name }}</a>
-            <div style="font-size:0.7rem;color:var(--att-text-muted);">{{ c.student.reg_no }}</div>
+            <div style="font-size:0.7rem;color:var(--att-text-muted);">
+              {{ c.student.reg_no }}{% if c.grade %} &middot;
+              <a href="{% url 'concerns:concern_list' %}?grade={{ c.grade_id }}" style="color:var(--att-primary);text-decoration:none;">{{ c.grade.grade_name }}{% if c.section %} - {{ c.section.section }}{% endif %}</a>{% endif %}
+            </div>
           </td>
           <td style="text-transform:capitalize;">{{ c.category }}</td>
           <td>{{ c.title }}</td>

@@ -125,11 +125,11 @@ def concerns_dashboard(request):
 
     open_concerns = Concern.objects.filter(school=school).exclude(
         status__in=['resolved', 'closed', 'dismissed']
-    ).select_related('student', 'assigned_to')[:15]
+    ).select_related('student', 'assigned_to', 'grade', 'section')[:15]
 
     open_remarks = Remark.objects.filter(
         school=school, active=True, status='open'
-    ).select_related('student', 'teacher', 'grade')[:15]
+    ).select_related('student', 'teacher', 'grade', 'section')[:15]
 
     total_remarks = Remark.objects.filter(school=school, active=True).count()
     total_concerns = Concern.objects.filter(school=school).count()
@@ -170,7 +170,7 @@ def remark_list(request):
     school = bu.school
 
     remarks = Remark.objects.filter(school=school, active=True).select_related(
-        'student', 'teacher', 'grade', 'subject'
+        'student', 'teacher', 'grade', 'section', 'subject'
     ).order_by('-remark_date', '-created_at')
 
     # Filters
@@ -543,7 +543,7 @@ def concern_list(request):
         return HttpResponse('Admin only. <a href="/">Home</a>')
 
     concerns = Concern.objects.filter(school=bu.school).select_related(
-        'student', 'assigned_to', 'source_remark', 'created_by'
+        'student', 'assigned_to', 'source_remark', 'created_by', 'grade', 'section'
     ).order_by('-created_at')
 
     status = request.GET.get('status')
@@ -553,6 +553,10 @@ def concern_list(request):
     category = request.GET.get('category')
     if category:
         concerns = concerns.filter(category=category)
+
+    grade_id = request.GET.get('grade')
+    if grade_id:
+        concerns = concerns.filter(grade_id=grade_id)
 
     teacher_id = request.GET.get('teacher')
     if teacher_id:
@@ -623,6 +627,7 @@ def concern_list(request):
     page_obj = paginator.get_page(page)
 
     teachers = User.objects.filter(concerns_created__school=bu.school).distinct()
+    grades = SchoolGrade.objects.filter(school=bu.school, active=True).order_by('grade_weight')
 
     query_params = request.GET.copy()
     query_params.pop('page', '')
@@ -632,8 +637,9 @@ def concern_list(request):
         'concerns': page_obj,
         'page_obj': page_obj,
         'counts': counts,
-        'school': bu.school, 'teachers': teachers,
+        'school': bu.school, 'teachers': teachers, 'grades': grades,
         'selected_status': status or '', 'selected_category': category or '',
+        'selected_grade': grade_id or '',
         'selected_teacher': teacher_id or '',
         'date_from': date_from or '', 'date_to': date_to or '',
         'search_q': search or '',

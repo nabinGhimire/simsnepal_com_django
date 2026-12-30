@@ -66,7 +66,13 @@
       <tbody>
         {% for c in open_concerns %}
         <tr>
-          <td><a href="{% url 'concerns:student_concerns' c.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ c.student.name }}</a></td>
+          <td>
+            <a href="{% url 'concerns:student_concerns' c.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ c.student.name }}</a>
+            <div style="font-size:0.7rem;color:var(--att-text-muted);">
+              {{ c.student.reg_no }} &middot;
+              <a href="{% url 'concerns:concern_list' %}?grade={{ c.grade_id }}" style="color:var(--att-primary);text-decoration:none;">{{ c.grade.grade_name }}{% if c.section %} - {{ c.section.section }}{% endif %}</a>
+            </div>
+          </td>
           <td style="text-transform:capitalize;">{{ c.category }}</td>
           <td><span class="stat-pill">{{ c.status|title }}</span></td>
           <td>{{ c.assigned_to|default:'—' }}</td>
@@ -90,7 +96,13 @@
       <tbody>
         {% for r in open_remarks %}
         <tr>
-          <td><a href="{% url 'concerns:student_concerns' r.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ r.student.name }}</a></td>
+          <td>
+            <a href="{% url 'concerns:student_concerns' r.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ r.student.name }}</a>
+            <div style="font-size:0.7rem;color:var(--att-text-muted);">
+              {{ r.student.reg_no }} &middot;
+              <a href="{% url 'concerns:remark_list' %}?grade={{ r.grade_id }}" style="color:var(--att-primary);text-decoration:none;">{{ r.grade.grade_name }}{% if r.section %} - {{ r.section.section }}{% endif %}</a>
+            </div>
+          </td>
           <td style="text-transform:capitalize;">{{ r.category }}</td>
           <td>{{ r.reason|default:'—' }}</td>
           <td>

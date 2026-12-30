@@ -113,7 +113,10 @@
         <tr>
           <td>
             <a href="{% url 'concerns:student_concerns' r.student.reg_no %}" style="color:var(--att-primary);text-decoration:none;font-weight:600;">{{ r.student.name }}</a>
-            <div style="font-size:0.7rem;color:var(--att-text-muted);">{{ r.student.reg_no }}</div>
+            <div style="font-size:0.7rem;color:var(--att-text-muted);">
+              {{ r.student.reg_no }}{% if r.grade %} &middot;
+              <a href="{% url 'concerns:remark_list' %}?grade={{ r.grade_id }}" style="color:var(--att-primary);text-decoration:none;">{{ r.grade.grade_name }}{% if r.section %} - {{ r.section.section }}{% endif %}</a>{% endif %}
+            </div>
           </td>
           <td>{{ r.subject.subject|default:'—' }}</td>
           <td style="text-transform:capitalize;">{{ r.category }}</td>
