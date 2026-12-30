@@ -75,8 +75,9 @@
     .activity-meta .range {font-weight: 700; color: #b42318;}
     .exam-table {width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .76rem;}
     .exam-table th {text-align: left; font-size: .58rem; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; font-weight: 800; padding: 4px 8px;}
-    .exam-table th:last-child, .exam-table td:last-child {text-align: right;}
     .exam-table td {padding: 6px 8px; color: #374151; border-top: 1px solid var(--line);}
+    .exam-table td:first-child {white-space: nowrap; font-weight: 600;}
+    .exam-time {display: block; margin-top: 2px; font-size: .68rem; font-weight: 500; color: var(--muted);}
     .exam-table tbody tr:nth-child(even) {background: #fafcfc;}
     .past-details {margin-top: 16px; background: #fff; border-radius: 14px; box-shadow: 0 3px 14px rgba(0,0,0,.05); overflow: hidden;}
     .past-details > summary {cursor: pointer; list-style: none; padding: 12px 14px; font-size: .78rem; font-weight: 700; color: #00776a; display: flex; align-items: center; justify-content: space-between;}
@@ -171,10 +172,13 @@
                       <span class="act-badge {{ a.color }}">{{ a.type }}</span>
                     </div>
                     <table class="exam-table">
-                      <thead><tr><th>Grade</th><th>Subject</th><th>Time</th></tr></thead>
+                      <thead><tr><th>Grade</th><th>Subject</th></tr></thead>
                       <tbody>
                         {% for r in a.exam_rows %}
-                          <tr><td>{{ r.grade }}</td><td>{{ r.subject }}</td><td>{{ r.time }}</td></tr>
+                          <tr>
+                            <td>{{ r.grade }}</td>
+                            <td>{{ r.subject }}{% if r.time %}<span class="exam-time"><i class="ti ti-clock-hour-4 me-1"></i>Time: {{ r.time }}</span>{% endif %}</td>
+                          </tr>
                         {% endfor %}
                       </tbody>
                     </table>
@@ -225,10 +229,13 @@
                           <span class="act-badge {{ a.color }}">{{ a.type }}</span>
                         </div>
                         <table class="exam-table">
-                          <thead><tr><th>Grade</th><th>Subject</th><th>Time</th></tr></thead>
+                          <thead><tr><th>Grade</th><th>Subject</th></tr></thead>
                           <tbody>
                             {% for r in a.exam_rows %}
-                              <tr><td>{{ r.grade }}</td><td>{{ r.subject }}</td><td>{{ r.time }}</td></tr>
+                              <tr>
+                                <td>{{ r.grade }}</td>
+                                <td>{{ r.subject }}{% if r.time %}<span class="exam-time"><i class="ti ti-clock-hour-4 me-1"></i>Time: {{ r.time }}</span>{% endif %}</td>
+                              </tr>
                             {% endfor %}
                           </tbody>
                         </table>
@@ -304,10 +311,11 @@
         if (a.kind === 'exam') {
           var rows = '';
           (a.exam_rows || []).forEach(function (r) {
-            rows += '<tr><td>' + esc(r.grade) + '</td><td>' + esc(r.subject) + '</td><td>' + esc(r.time) + '</td></tr>';
+            var time = r.time ? '<span class="exam-time"><i class="ti ti-clock-hour-4 me-1"></i>Time: ' + esc(r.time) + '</span>' : '';
+            rows += '<tr><td>' + esc(r.grade) + '</td><td>' + esc(r.subject) + time + '</td></tr>';
           });
           return '<div class="activity ' + esc(a.color) + '">' + head +
-            '<table class="exam-table"><thead><tr><th>Grade</th><th>Subject</th><th>Time</th></tr></thead><tbody>' +
+            '<table class="exam-table"><thead><tr><th>Grade</th><th>Subject</th></tr></thead><tbody>' +
             rows + '</tbody></table></div>';
         }
         var desc = a.description ? '<div class="activity-desc">' + esc(a.description) + '</div>' : '';
