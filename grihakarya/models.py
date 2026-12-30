@@ -19,7 +19,9 @@ class HomeworkEntry(models.Model):
     is_impersonated = models.BooleanField(default=False)
 
     class Meta:
-        unique_together = (('homework', 'subject'),)
+        # One entry per teacher — several teachers may teach the same subject to
+        # the same class, and each keeps their own homework for the day.
+        unique_together = (('homework', 'subject', 'added_by'),)
         ordering = ['subject__subject']
 
     def __str__(self):

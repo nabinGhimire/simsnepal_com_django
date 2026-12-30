@@ -3,6 +3,7 @@ from collections import defaultdict
 from django.core.paginator import Paginator, PageNotAnInteger, EmptyPage
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 from django.shortcuts import render, redirect, get_object_or_404
@@ -67,6 +68,49 @@ def _parse_hw_json(hw_json_str):
                 combined_text = texts[0] if texts else ''
                 result[subj_id] = {'text': combined_text, 'teachers': teachers}
     return result
+
+def _expand_hw_by_teacher(hw_json_str):
+    """Expand a Homework JSON blob into one row per teacher per subject.
+
+    Several teachers may teach the same subject to the same class, so the
+    webview stores their work separately. Handles every format written over time:
+    1. Flat:                {subject_id: "text"}
+    2. Leaf:                {subject_id: {teacher_name, text}}
+    3. Per-teacher/section: {subject_id: {key: {teacher_name, text}}}
+       where key is a teacher user id (webview) or a section id (legacy).
+
+    Returns a list of dicts with subject_id, text, teacher_name, teacher_user_id.
+    """
+    try:
+        data = json.loads(hw_json_str)
+    except (json.JSONDecodeError, TypeError):
+        return []
+    if not isinstance(data, dict):
+        return []
+
+    rows = []
+    for subj_id, value in data.items():
+        if isinstance(value, str):
+            if value.strip():
+                rows.append({'subject_id': str(subj_id), 'text': value,
+                             'teacher_name': '', 'teacher_user_id': ''})
+        elif isinstance(value, dict):
+            if 'text' in value:
+                if (value.get('text') or '').strip():
+                    rows.append({'subject_id': str(subj_id), 'text': value['text'],
+                                 'teacher_name': value.get('teacher_name', ''),
+                                 'teacher_user_id': ''})
+            else:
+                for sub_key, sub_val in value.items():
+                    if isinstance(sub_val, dict) and (sub_val.get('text') or '').strip():
+                        rows.append({'subject_id': str(subj_id), 'text': sub_val['text'],
+                                     'teacher_name': sub_val.get('teacher_name', ''),
+                                     'teacher_user_id': str(sub_key)})
+                    elif isinstance(sub_val, str) and sub_val.strip():
+                        rows.append({'subject_id': str(subj_id), 'text': sub_val,
+                                     'teacher_name': '', 'teacher_user_id': str(sub_key)})
+    return rows
+
 
 def _parse_bs_date(date_str):
     """Parse a Nepali date string (YYYY-MM-DD) into a nepali_date.date, or None."""
@@ -206,14 +250,19 @@ def grihakarya_homework_dashboard(request):
                 'due_date': due_date_bs,
             },
         )
-        # Upsert entries per subject, recording who added them.
+        # Upsert entries per subject, recording who added them. The admin form
+        # rewrites the whole day, so it takes ownership of the in-form subjects:
+        # other teachers' entries for those subjects are dropped first.
+        homework.entries.filter(
+            subject__in=[subject for subject, _text in entry_rows]
+        ).exclude(added_by=request.user).delete()
         for subject, text in entry_rows:
             HomeworkEntry.objects.update_or_create(
                 homework=homework,
                 subject=subject,
+                added_by=request.user,
                 defaults={
                     'homework_text': text,
-                    'added_by': request.user,
                     'teacher_name': display_teacher,
                     'is_impersonated': is_impersonated,
                 },
@@ -643,66 +692,74 @@ def grihakarya_homework_list(request):
         .order_by('grade__grade_weight', 'section__section')
     )
 
-    # Build detailed class rows — use HomeworkEntry for teacher info when available,
-    # fall back to JSON-embedded teacher data for homeworks added via other channels.
+    # Build detailed class rows. Each teacher's homework is listed separately, so
+    # several rows can share a subject when co-teachers enter homework the same day.
     hw_ids = [hw.pk for hw in homeworks]
     entries_qs = (
         HomeworkEntry.objects
         .filter(homework_id__in=hw_ids)
         .select_related('subject', 'added_by')
     )
-    # Build lookup: homework_id -> subject_id -> entry
-    entry_lookup = {}
+    # homework_id -> subject_id -> [entries] (one per teacher)
+    entry_lookup = defaultdict(lambda: defaultdict(list))
     for e in entries_qs:
-        entry_lookup.setdefault(e.homework_id, {})[e.subject_id] = e
+        entry_lookup[e.homework_id][e.subject_id].append(e)
+
+    # Resolve the teacher user ids embedded in the JSON blobs.
+    hw_rows = {hw.pk: _expand_hw_by_teacher(hw.homework) for hw in homeworks}
+    teacher_ids = {
+        int(r['teacher_user_id'])
+        for rows in hw_rows.values() for r in rows
+        if r['teacher_user_id'].isdigit()
+    }
+    users_map = get_user_model().objects.in_bulk(teacher_ids) if teacher_ids else {}
 
     class_rows = []
     for hw in homeworks:
-        parsed = _parse_hw_json(hw.homework)
         hw_entries = entry_lookup.get(hw.pk, {})
         entries = []
-        for subj_id_str, data in parsed.items():
-            subj = all_subjects_map.get(subj_id_str)
+        claimed_pks = set()
+        for row in hw_rows.get(hw.pk, []):
+            subj = all_subjects_map.get(row['subject_id'])
             if subj is None:
                 continue
-            text = data.get('text', '') if isinstance(data, dict) else data
-            if not text:
-                continue
+            text = row['text']
+            name = row['teacher_name']
+            user = users_map.get(int(row['teacher_user_id'])) if row['teacher_user_id'].isdigit() else None
 
-            # Prefer HomeworkEntry teacher info over JSON-embedded info
-            db_entry = hw_entries.get(subj.id)
+            candidates = [e for e in hw_entries.get(subj.id, []) if e.pk not in claimed_pks]
+            db_entry = next((e for e in candidates if user and e.added_by_id == user.id), None)
+            if db_entry is None:
+                db_entry = next((e for e in candidates if name and e.teacher_name == name), None)
+            if db_entry is None and candidates:
+                db_entry = candidates[0]
+
             if db_entry:
+                claimed_pks.add(db_entry.pk)
                 teacher_display = db_entry.teacher_name or (
                     db_entry.added_by.get_full_name() or db_entry.added_by.username
-                    if db_entry.added_by else '—'
+                    if db_entry.added_by else ''
                 )
+                teachers = [{'teacher_name': teacher_display}] if teacher_display else []
                 is_impersonated = db_entry.is_impersonated
-                teachers = [{'teacher_name': teacher_display}]
                 entry_pk = db_entry.pk
             else:
-                # No HomeworkEntry yet — derive teacher info from JSON blob.
-                json_teachers = data.get('teachers', []) if isinstance(data, dict) else []
-                teachers = json_teachers
+                teachers = [{'teacher_name': name}] if name else []
                 is_impersonated = False
 
                 # For admin view: auto-create a HomeworkEntry so the edit button works.
                 if is_admin:
-                    # Pick best teacher name from JSON if available.
-                    json_teacher_name = json_teachers[0].get('teacher_name', '') if json_teachers else ''
                     db_entry, _ = HomeworkEntry.objects.get_or_create(
                         homework=hw,
                         subject=subj,
+                        added_by=user,
                         defaults={
                             'homework_text': text,
-                            'added_by': None,
-                            'teacher_name': json_teacher_name,
+                            'teacher_name': name,
                             'is_impersonated': False,
                         },
                     )
                     entry_pk = db_entry.pk
-                    # Use the newly created entry's teacher name if available.
-                    if db_entry.teacher_name:
-                        teachers = [{'teacher_name': db_entry.teacher_name}]
                 else:
                     entry_pk = None
 
@@ -714,7 +771,7 @@ def grihakarya_homework_list(request):
                 'entry_pk': entry_pk,
                 'homework_pk': hw.pk,
             })
-        entries.sort(key=lambda e: e['subject'].subject)
+        entries.sort(key=lambda e: (e['subject'].subject, e['homework_text']))
         class_rows.append({
             'homework': hw,
             'grade': hw.grade,

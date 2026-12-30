@@ -2456,7 +2456,7 @@ def teacher_homework(request):
                             hw_dict.pop(subject_key, None)
 
                     entry = HomeworkEntry.objects.filter(
-                        homework=homework, subject_id=subject_id
+                        homework=homework, subject_id=subject_id, added_by=user
                     ).first()
 
                     if text:
@@ -2492,19 +2492,9 @@ def teacher_homework(request):
                             )
                             changed += 1
                     elif entry:
-                        remaining = ''
-                        remaining_bucket = hw_dict.get(subject_key)
-                        if isinstance(remaining_bucket, dict) and remaining_bucket:
-                            first = next(iter(remaining_bucket.values()))
-                            if isinstance(first, dict):
-                                remaining = first.get('text', '') or ''
-                            elif isinstance(first, str):
-                                remaining = first
-                        if remaining:
-                            entry.homework_text = remaining
-                            entry.save(update_fields=['homework_text'])
-                        else:
-                            entry.delete()
+                        # This teacher cleared their homework — remove only their own
+                        # entry; other teachers keep theirs.
+                        entry.delete()
 
                 homework.homework = json.dumps(hw_dict)
                 homework.save()
