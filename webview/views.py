@@ -8,7 +8,7 @@ from django.conf import settings
 import json
 import traceback
 import nepali_datetime
-from datetime import timedelta, time as dt_time
+from datetime import timedelta
 from django.urls import reverse
 import logging
 from types import SimpleNamespace
@@ -1233,6 +1233,9 @@ def parent_attendance(request):
 PARENT_AUDIENCES = {"parents", "all"}
 
 PARENT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+PARENT_WEEKDAYS_FULL = [
+    "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+]
 
 
 def _get_parent_students(phone):
@@ -1332,6 +1335,14 @@ def parent_calendar(request):
     # children in multiple schools sees a separate calendar for each school.
     schools = sorted({s.school for s in students if s.school}, key=lambda sc: sc.name)
 
+    # Colour per calendar-event type; anything that closes school reads red.
+    type_colors = {
+        'holiday': 'red', 'festival': 'red', 'exam': 'blue', 'meeting': 'purple',
+        'activity': 'teal', 'notice': 'amber', 'milestone': 'cyan', 'other': 'gray',
+    }
+
+    today_ad = nepali_datetime.date.today().to_datetime_date()
+
     school_calendars = []
     for school in schools:
         events = []
@@ -1363,67 +1374,105 @@ def parent_calendar(request):
             .select_related('grade', 'section')
             .order_by('exam_date', 'start_time')
         )
-        slot_dates = {s.exam_date for s in slots}
 
-        # Month grid — mark days that carry an event, exam paper or holiday.
-        days_data = []
-        for d in range(1, last_day + 1):
-            ad_d = nepali_datetime.date(year_bs, month_bs, d).to_datetime_date()
-            day_events = [ev for ev in events if ev.date_from <= ad_d <= ev.date_to]
-            days_data.append({
-                'day': d,
-                'has_event': bool(day_events) or ad_d in slot_dates,
-                'is_holiday': any(ev.affects_attendance for ev in day_events),
-                'is_today': (year_bs == today.year and month_bs == today.month and d == today.day),
-            })
+        # Bucket every activity by its AD date. A multi-day event (e.g. a long
+        # festival holiday) is listed on each day it covers.
+        day_map = {}
 
-        # Event list — BS date primary, AD date secondary. Calendar events and
-        # exam papers are merged into one list ordered by date/time.
-        entries = []
         for ev in events:
             bs_from = ev.nepali_date_from or _bs_from_ad(ev.date_from)
             bs_to = ev.nepali_date_to or _bs_from_ad(ev.date_to)
-            if bs_from and bs_to and bs_from != bs_to:
-                bs_date_label = f"{bs_from.strftime('%d %b')} – {bs_to.strftime('%d %b %Y')}"
-            elif bs_from:
-                bs_date_label = bs_from.strftime('%d %b %Y')
-            else:
-                bs_date_label = ''
-            if ev.date_from == ev.date_to:
-                ad_date_label = ev.date_from.strftime('%d %b %Y')
-            else:
-                ad_date_label = f"{ev.date_from.strftime('%d %b')} – {ev.date_to.strftime('%d %b %Y')}"
-            entries.append(((ev.date_from, ev.start_time or dt_time.min), {
+            range_label = ''
+            if ev.date_to > ev.date_from and bs_from and bs_to:
+                range_label = f"{bs_from.strftime('%d %b')} – {bs_to.strftime('%d %b')}"
+            activity = {
+                'kind': 'event',
                 'title': ev.title,
                 'type': ev.get_event_type_display(),
                 'event_type': ev.event_type,
+                'color': 'red' if ev.affects_attendance else type_colors.get(ev.event_type, 'gray'),
                 'is_holiday': ev.affects_attendance,
-                'bs_date_label': bs_date_label,
-                'ad_date_label': ad_date_label,
                 'time_label': ev.time_label,
                 'scope_label': ev.scope_label,
                 'description': ev.description or '',
-            }))
+                'range_label': range_label,
+            }
+            d = ev.date_from
+            while d <= ev.date_to:
+                if ad_start <= d <= ad_end:
+                    day_map.setdefault(d, []).append(activity)
+                d += timedelta(days=1)
+
+        exams_by_date = {}
         for s in slots:
-            bs = s.nepali_exam_date or _bs_from_ad(s.exam_date)
-            entries.append(((s.exam_date, s.start_time or dt_time.min), {
-                'title': f"{s.subject_name} · {s.class_label}",
+            exams_by_date.setdefault(s.exam_date, []).append(s)
+        for ad_date, rows in exams_by_date.items():
+            rows = sorted(rows, key=lambda r: (
+                r.grade.grade_name if r.grade_id else '',
+                r.start_time,
+            ))
+            day_map.setdefault(ad_date, []).append({
+                'kind': 'exam',
+                'title': 'Examination',
                 'type': 'Exam',
                 'event_type': 'exam',
+                'color': 'blue',
                 'is_holiday': False,
-                'bs_date_label': bs.strftime('%d %b %Y') if bs else '',
-                'ad_date_label': s.exam_date.strftime('%d %b %Y'),
-                'time_label': s.time_label,
-                'scope_label': s.class_label,
-                'description': '',
-            }))
-        entries.sort(key=lambda t: t[0])
-        event_list = [d for _, d in entries]
+                'exam_rows': [{
+                    'grade': r.grade.grade_name if r.grade_id else '',
+                    'subject': r.subject_name,
+                    'time': r.time_label,
+                } for r in rows],
+            })
+
+        # Month grid — mark days that carry any activity or holiday. Each day
+        # with something on it also gets a detail payload for the day modal.
+        days_data = []
+        day_details = {}
+        for day in range(1, last_day + 1):
+            ad_d = nepali_datetime.date(year_bs, month_bs, day).to_datetime_date()
+            acts = day_map.get(ad_d, [])
+            days_data.append({
+                'day': day,
+                'has_event': bool(acts),
+                'is_holiday': any(a['is_holiday'] for a in acts),
+                'is_today': ad_d == today_ad,
+            })
+            if acts:
+                day_details[str(day)] = {
+                    'bs_label': f"{day} {NEPALI_MONTH_NAMES[month_bs - 1]}",
+                    'ad_label': ad_d.strftime('%d %b %Y'),
+                    'weekday': PARENT_WEEKDAYS_FULL[(ad_d.weekday() + 1) % 7],
+                    'is_holiday': any(a['is_holiday'] for a in acts),
+                    'activities': acts,
+                }
+
+        # Day cards — today & upcoming first, previous kept behind a toggle.
+        day_groups = []
+        for ad_date in sorted(day_map):
+            bs = _bs_from_ad(ad_date)
+            acts = day_map[ad_date]
+            day_groups.append({
+                'ad_date': ad_date,
+                'bs_day': bs.day if bs else ad_date.day,
+                'bs_month_name': NEPALI_MONTH_NAMES[bs.month - 1] if bs else '',
+                'weekday_name': PARENT_WEEKDAYS_FULL[(ad_date.weekday() + 1) % 7],
+                'is_today': ad_date == today_ad,
+                'is_holiday': any(a['is_holiday'] for a in acts),
+                'activities': acts,
+            })
+
+        upcoming_groups = [g for g in day_groups if g['ad_date'] >= today_ad]
+        past_groups = [g for g in day_groups if g['ad_date'] < today_ad]
+        past_groups.reverse()
 
         school_calendars.append({
             'school': school,
             'days_data': days_data,
-            'event_list': event_list,
+            'upcoming_groups': upcoming_groups,
+            'past_groups': past_groups,
+            'day_details': day_details,
+            'json_id': f"day-data-{school.pk}",
         })
 
     # Prev / next BS month links (yyyy-mm).
